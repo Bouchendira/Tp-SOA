@@ -10,6 +10,9 @@ import { Vente, ModePaiement } from '../../core/models/vente.model';
 import { Client } from '../../core/models/client.model';
 import { EquipementBase } from '../../core/models/equipement.model';
 import { SearchBarComponent } from '../../shared/components/search-bar/search-bar.component';
+import { AuthService } from '../../core/services/auth.service';
+import { RoleEmploye } from '../../core/models/employe.model';
+import { getApiErrorMessage } from '../../core/services/api-error';
 
 interface DraftLigne extends CreateVenteLigneInput {}
 
@@ -23,8 +26,12 @@ interface DraftLigne extends CreateVenteLigneInput {}
         <span class="eyebrow">Activite</span>
         <h1>Ventes</h1>
       </div>
-      <button class="btn btn-primary" (click)="openCreate()">+ Nouvelle vente</button>
+      @if (canManage()) {
+        <button class="btn btn-primary" (click)="openCreate()">+ Nouvelle vente</button>
+      }
     </header>
+
+    @if (success()) { <p class="text-muted" role="status">{{ success() }}</p> }
 
     <div class="flex-between" style="margin-bottom:14px">
       <app-search-bar [(value)]="search" placeholder="Rechercher par client..."></app-search-bar>
@@ -32,7 +39,11 @@ interface DraftLigne extends CreateVenteLigneInput {}
     </div>
 
     <div class="table-wrap">
-      @if (filtered().length === 0) {
+      @if (loading()) {
+        <p class="text-muted" style="padding:20px">Chargement des ventes...</p>
+      } @else if (pageError()) {
+        <p class="hint" role="alert" style="padding:20px">{{ pageError() }}</p>
+      } @else if (filtered().length === 0) {
         <div class="empty-state">
           <h3>Aucune vente</h3>
           <p>Essayez un autre terme de recherche ou creez-en une nouvelle.</p>
@@ -40,7 +51,7 @@ interface DraftLigne extends CreateVenteLigneInput {}
       } @else {
         <table>
           <thead>
-            <tr><th>Date</th><th>Client</th><th>Lignes</th><th>Mode paiement</th><th>Total TTC</th></tr>
+            <tr><th>Date</th><th>Client</th><th>Lignes</th><th>Mode paiement</th><th>Total TTC</th><th>Statut</th><th></th></tr>
           </thead>
           <tbody>
             @for (v of filtered(); track v.id) {
@@ -50,6 +61,14 @@ interface DraftLigne extends CreateVenteLigneInput {}
                 <td class="text-muted">{{ v.lignes.length }} article(s)</td>
                 <td>{{ v.modePaiement }}</td>
                 <td class="num"><strong>{{ v.montantTotalTTC | number:'1.2-2' }} DT</strong></td>
+                <td>{{ v.statut }}</td>
+                @if (canManage()) {
+                  <td class="row-actions">
+                    @if (v.statut === 'VALIDEE') {
+                      <button class="btn btn-sm btn-danger" (click)="annuler(v)">Annuler</button>
+                    }
+                  </td>
+                }
               </tr>
             }
           </tbody>
@@ -164,6 +183,9 @@ export class VentesComponent implements OnInit {
   private catalogue = signal<EquipementBase[]>([]);
 
   modalOpen = signal(false);
+  loading = signal(true);
+  pageError = signal<string | null>(null);
+  success = signal<string | null>(null);
   error = signal<string | null>(null);
 
   clientId = '';
@@ -193,23 +215,41 @@ export class VentesComponent implements OnInit {
     private venteService: VenteService,
     private clientService: ClientService,
     private machineService: MachineService,
-    private articleService: ArticleQuincaillerieService
+    private articleService: ArticleQuincaillerieService,
+    private auth: AuthService
   ) {}
 
+  canManage(): boolean {
+    return this.auth.hasRole(RoleEmploye.ADMINISTRATEUR, RoleEmploye.AGENT);
+  }
+
   ngOnInit(): void {
+    this.venteService.data$.subscribe((data) => this.ventes.set(data));
+    this.clientService.data$.subscribe((data) => this.clients.set(data));
+    this.machineService.data$.subscribe((data) => this.catalogue.set([
+      ...data,
+      ...this.articleService.getAll(),
+    ]));
+    this.articleService.data$.subscribe((data) => this.catalogue.set([
+      ...this.machineService.getAll(),
+      ...data,
+    ]));
     forkJoin([
       this.venteService.load(),
       this.clientService.load(),
       this.machineService.load(),
       this.articleService.load(),
-    ]).subscribe(() => {
-      this.clients.set(this.clientService.getAll());
-      this.catalogue.set([...this.machineService.getAll(), ...this.articleService.getAll()]);
+    ]).subscribe({
+      next: () => this.loading.set(false),
+      error: (error: unknown) => {
+        this.loading.set(false);
+        this.pageError.set(getApiErrorMessage(error));
+      },
     });
-    this.venteService.data$.subscribe((data) => this.ventes.set(data));
   }
 
   openCreate(): void {
+    this.success.set(null);
     this.clientId = '';
     this.modePaiement = ModePaiement.ESPECES;
     this.fraisTransport = null;
@@ -260,9 +300,21 @@ export class VentesComponent implements OnInit {
         lignes: this.lignes(),
       })
       .subscribe({
-        next: () => this.closeModal(),
-        error: (err: Error) => this.error.set(err.message),
+        next: () => {
+          this.success.set('Vente enregistree.');
+          this.closeModal();
+        },
+        error: (error: unknown) => this.error.set(getApiErrorMessage(error)),
       });
+  }
+
+  annuler(vente: Vente): void {
+    if (confirm(`Annuler la vente de "${vente.clientNom}" ?`)) {
+      this.venteService.annulerVente(vente.id).subscribe({
+        next: () => this.success.set('Vente annulee.'),
+        error: (error: unknown) => this.pageError.set(getApiErrorMessage(error)),
+      });
+    }
   }
 }
 

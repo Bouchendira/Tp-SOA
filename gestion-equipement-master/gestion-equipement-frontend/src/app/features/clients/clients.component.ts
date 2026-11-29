@@ -5,6 +5,9 @@ import { ClientService } from '../../core/services/client.service';
 import { Client, TypeClient } from '../../core/models/client.model';
 import { SearchBarComponent } from '../../shared/components/search-bar/search-bar.component';
 import { BadgeComponent } from '../../shared/components/badge/badge.component';
+import { AuthService } from '../../core/services/auth.service';
+import { RoleEmploye } from '../../core/models/employe.model';
+import { getApiErrorMessage } from '../../core/services/api-error';
 
 interface ClientForm {
   nom: string; typeClient: TypeClient; matriculeFiscal: string; cin: string; telephone: string; email: string;
@@ -24,8 +27,12 @@ const EMPTY_FORM: ClientForm = {
         <span class="eyebrow">Activite</span>
         <h1>Clients</h1>
       </div>
-      <button class="btn btn-primary" (click)="openCreate()">+ Nouveau client</button>
+      @if (canManage()) {
+        <button class="btn btn-primary" (click)="openCreate()">+ Nouveau client</button>
+      }
     </header>
+
+    @if (success()) { <p class="text-muted" role="status">{{ success() }}</p> }
 
     <div class="flex-between" style="margin-bottom:14px">
       <app-search-bar [(value)]="search" placeholder="Rechercher par nom, email, MF/CIN..."></app-search-bar>
@@ -33,7 +40,11 @@ const EMPTY_FORM: ClientForm = {
     </div>
 
     <div class="table-wrap">
-      @if (filtered().length === 0) {
+      @if (loading()) {
+        <p class="text-muted" style="padding:20px">Chargement des clients...</p>
+      } @else if (pageError()) {
+        <p class="hint" role="alert" style="padding:20px">{{ pageError() }}</p>
+      } @else if (filtered().length === 0) {
         <div class="empty-state">
           <h3>Aucun client</h3>
           <p>Essayez un autre terme de recherche ou ajoutez-en un nouveau.</p>
@@ -53,10 +64,12 @@ const EMPTY_FORM: ClientForm = {
                   <div>{{ c.telephone }}</div>
                   <div class="text-muted" style="font-size:12px">{{ c.email }}</div>
                 </td>
-                <td class="row-actions">
-                  <button class="btn btn-sm" (click)="openEdit(c)">Modifier</button>
-                  <button class="btn btn-sm btn-danger" (click)="remove(c)">Supprimer</button>
-                </td>
+                @if (canManage()) {
+                  <td class="row-actions">
+                    <button class="btn btn-sm" (click)="openEdit(c)">Modifier</button>
+                    <button class="btn btn-sm btn-danger" (click)="remove(c)">Supprimer</button>
+                  </td>
+                }
               </tr>
             }
           </tbody>
@@ -119,6 +132,9 @@ export class ClientsComponent implements OnInit {
   search = '';
   clients = signal<Client[]>([]);
   modalOpen = signal(false);
+  loading = signal(true);
+  pageError = signal<string | null>(null);
+  success = signal<string | null>(null);
   editing = signal<Client | null>(null);
   error = signal<string | null>(null);
   form: ClientForm = { ...EMPTY_FORM };
@@ -136,14 +152,25 @@ export class ClientsComponent implements OnInit {
     );
   });
 
-  constructor(private clientService: ClientService) {}
+  constructor(private clientService: ClientService, private auth: AuthService) {}
+
+  canManage(): boolean {
+    return this.auth.hasRole(RoleEmploye.ADMINISTRATEUR, RoleEmploye.AGENT);
+  }
 
   ngOnInit(): void {
-    this.clientService.load().subscribe();
     this.clientService.data$.subscribe((data) => this.clients.set(data));
+    this.clientService.load().subscribe({
+      next: () => this.loading.set(false),
+      error: (error: unknown) => {
+        this.loading.set(false);
+        this.pageError.set(getApiErrorMessage(error));
+      },
+    });
   }
 
   openCreate(): void {
+    this.success.set(null);
     this.editing.set(null);
     this.form = { ...EMPTY_FORM };
     this.error.set(null);
@@ -151,6 +178,7 @@ export class ClientsComponent implements OnInit {
   }
 
   openEdit(c: Client): void {
+    this.success.set(null);
     this.editing.set(c);
     this.form = {
       nom: c.nom, typeClient: c.typeClient, matriculeFiscal: c.matriculeFiscal ?? '',
@@ -172,14 +200,20 @@ export class ClientsComponent implements OnInit {
       : this.clientService.createClient(this.form);
 
     action.subscribe({
-      next: () => this.closeModal(),
-      error: (err: Error) => this.error.set(err.message),
+      next: () => {
+        this.success.set(editing ? 'Client mis a jour.' : 'Client cree.');
+        this.closeModal();
+      },
+      error: (error: unknown) => this.error.set(getApiErrorMessage(error)),
     });
   }
 
   remove(c: Client): void {
     if (confirm(`Supprimer le client "${c.nom}" ?`)) {
-      this.clientService.delete(c.id).subscribe();
+      this.clientService.deleteClient(c.id).subscribe({
+        next: () => this.success.set('Client supprime.'),
+        error: (error: unknown) => this.pageError.set(getApiErrorMessage(error)),
+      });
     }
   }
 }

@@ -1,77 +1,83 @@
-# Gestion Equipement - Frontend (prototype)
+# Gestion Equipement - Frontend
 
-Prototype Angular pour l'application de gestion de location et vente
-d'equipement (quincaillerie et machinerie). Fonctionne entierement sur des
-donnees mock (fichiers JSON locaux) en attendant la connexion au backend
-Spring Boot.
+Angular frontend for the equipment-management application. The business API
+uses port `8085`; the AI assistant API is a separate service on port `8081`.
+The files under `src/assets/data/` are not used by the application.
 
-## Mise en route
+## Run the services
 
-**Option A - projet deja existant (`ng new` fait ailleurs)**
-Copiez le contenu de `src/app/`, `src/assets/data/`, `src/styles.css` et
-`src/index.html` dans votre projet Angular existant, en ecrasant les
-fichiers par defaut.
+1. Configure the Spring Boot business API environment in the parent project
+   (`DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, `JWT_SECRET`, and
+   `JWT_EXPIRATION_MS`), then start it from the backend project root:
 
-**Option B - reconstituer ce projet tel quel**
-```bash
-npm install
-ng serve
-```
-Puis ouvrez http://localhost:4200. Testez avec l'un des comptes listes sur
-l'ecran de connexion (mot de passe commun : `Password123!`).
+   ```powershell
+   .\mvnw.cmd spring-boot:run
+   ```
 
-## Architecture
+2. Start the Spring AI chat server separately on port `8081`, using that
+   server project's own run instructions and configuration.
+3. Check `src/environments/environment.ts`:
+   - `apiUrl` defaults to `http://localhost:8085/api`.
+   - `chatApiUrl` defaults to `http://localhost:8081`.
+4. Configure CORS on each server to allow the Angular origin
+   `http://localhost:4200`. The Angular app does not attach the business JWT
+   to requests sent to the separate chat server.
+5. From this directory, install dependencies and start Angular:
 
-```
-src/app/
-  core/
-    models/      interfaces TypeScript + enums, alignes sur les DTOs Java
-    services/    logique metier + acces aux donnees (mock pour l'instant)
-    guards/       authGuard (connexion requise) et roleGuard (par role)
-  shared/
-    components/  navbar, barre de recherche, badge de statut, shell de mise en page
-  features/
-    login/ dashboard/ categories/ machines/ articles/
-    clients/ employes/ locations/ ventes/
-```
+   ```powershell
+   npm install
+   npm start
+   ```
 
-Chaque page "liste" suit le meme schema : `app-search-bar` +
-`computed()` pour le filtrage + tableau + modale de creation/edition.
+   Open `http://localhost:4200` and sign in with a backend employee account.
 
-## Donnees mock -> backend reel
+## Assistant chat
 
-Chaque service etend `MockCrudService<T>` (voir
-`core/services/mock-crud.service.ts`), qui charge un fichier JSON une
-seule fois puis garde tout en memoire (les modifications ne survivent
-pas a un rafraichissement de page - c'est normal pour un prototype).
+The floating Assistant QM widget is mounted in the authenticated application
+shell and posts `{ "q": "..." }` to `POST http://localhost:8081/ask`. The
+service expects a plain-text response, applies a 60-second timeout, reports
+connection/empty-response errors, and supports retrying a failed request.
+Only the latest eight visible messages from the current context are included
+in a request to give the stateless `q` API enough follow-up context; changing
+or clearing the quick-action mode starts a new context boundary.
 
-Pour connecter un service au vrai backend :
+Quick-action modes map to the MCP tools documented in `mcpTools.md`:
 
-1. Remplacer l'URL du constructeur (`assets/data/xxx.json`) par l'URL
-   reelle de l'API (`http://localhost:8080/api/xxx`).
-2. Remplacer les methodes `create`/`update`/`delete` de
-   `MockCrudService` par de vrais appels `this.http.post/put/delete(...)`
-   vers l'API (les signatures publiques utilisees par les composants
-   n'ont pas besoin de changer).
-3. Ajouter un intercepteur HTTP qui attache le token JWT
-   (`Authorization: Bearer ...`) a chaque requete - `AuthService` devra
-   alors stocker le vrai token recu de `/api/auth/login` au lieu de
-   l'utilisateur simule.
-4. Les regles metier dupliquees ici (verification de disponibilite
-   d'une machine, validation matricule fiscal/CIN selon le type de
-   client, calcul des totaux de vente) existent deja cote backend - une
-   fois connecte, elles deviennent redondantes cote frontend mais
-   peuvent rester comme validation "optimiste" cote client pour un
-   retour immediat a l'utilisateur, tant que le backend reste la
-   source de verite finale.
+| Mode | MCP tool capabilities |
+| --- | --- |
+| `+ Location` | `list_rentals`, `list_overdue_rentals`, `get_rental`, `search_machines`, `check_machine_availability`, `find_free_machines_for_dates`, `search_clients`, `get_client`, `create_rental`, `return_rental`, `cancel_rental` |
+| `+ Vente` | `list_sales`, `get_sale`, `search_articles`, `search_machines`, `search_clients`, `get_client`, `create_sale`, `cancel_sale` |
+| `Stock bas` | `search_articles`, `list_low_stock_articles`, `update_article_stock`, `create_article` |
+| `+ Client` | `search_clients`, `get_client`, `create_client` |
 
-## Limitations connues du prototype
+Hidden mode instructions replace one another and are not rendered as chat
+messages. They direct the assistant to use only the mapped capabilities and
+follow the MCP `confirmed` preview/confirmation gate for writes. The mapper
+does not list a client-update or article-delete tool, so the assistant is
+instructed to report those limitations. Because `/ask` returns plain text,
+the UI displays text responses and does not fabricate structured success or
+destructive-action cards. Reliable machine-enforced confirmation and
+structured action/result cards would require corresponding backend API
+support; a frontend prompt alone is not a security boundary.
 
-- Pas de persistance reelle (donnees reinitialisees au rechargement).
-- Le mot de passe est stocke et compare en clair dans
-  `EmployeService`/`AuthService` - le vrai backend utilise BCrypt et ne
-  renvoie jamais le mot de passe (voir le commentaire dans
-  `employe.model.ts`). Ne jamais reproduire ce pattern cote backend.
-- Pas de gestion des entites secondaires du diagramme de classes complet
-  (Entrepot, Adresse, Fournisseur, Maintenance, Paiement, Affectation) -
-  hors scope du prototype, a ajouter si le temps du stage le permet.
+## Existing pages and business API
+
+| Page | API functionality |
+| --- | --- |
+| Login | `POST /api/auth/login` |
+| Dashboard | Reads machines, articles, clients, locations, and sales |
+| Categories | `GET/POST/PUT/DELETE /api/categories` |
+| Machines | `GET/POST/PUT/DELETE /api/machines`, maintenance actions |
+| Quincaillerie | `GET/POST/PUT/DELETE /api/articles-quincaillerie` |
+| Clients | `GET/POST/PUT/DELETE /api/clients` |
+| Locations | `GET/POST /api/locations`, return and cancellation actions |
+| Sales | `GET/POST /api/ventes`, cancellation action |
+| Employees | `GET/POST/PUT/DELETE /api/employes` (administrator only) |
+
+List services load the backend's paged results so existing client-side search
+filters the full result set. API validation errors and operation outcomes are
+shown in the UI. Write controls follow backend role permissions.
+
+The business API also exposes audit logs, low-stock search, and date-range
+machine availability, but the existing pages do not provide dedicated
+controls for those features.

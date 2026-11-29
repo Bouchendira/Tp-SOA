@@ -5,6 +5,11 @@ export enum ModePaiement {
   CARTE = 'CARTE',
 }
 
+export enum StatutVente {
+  VALIDEE = 'VALIDEE',
+  ANNULEE = 'ANNULEE',
+}
+
 export interface LigneVente {
   id: string;
   equipementId: string;
@@ -17,6 +22,7 @@ export interface LigneVente {
 export interface Vente {
   id: string;
   date: string;
+  statut: StatutVente;
   clientId: string;
   clientNom?: string;
   employeId: string;

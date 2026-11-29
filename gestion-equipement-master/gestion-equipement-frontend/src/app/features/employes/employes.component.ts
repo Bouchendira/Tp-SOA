@@ -5,6 +5,7 @@ import { EmployeService } from '../../core/services/employe.service';
 import { Employe, RoleEmploye } from '../../core/models/employe.model';
 import { SearchBarComponent } from '../../shared/components/search-bar/search-bar.component';
 import { BadgeComponent } from '../../shared/components/badge/badge.component';
+import { getApiErrorMessage } from '../../core/services/api-error';
 
 interface EmployeForm {
   nom: string; cin: string; email: string; telephone: string; role: RoleEmploye; motDePasse: string;
@@ -27,13 +28,19 @@ const EMPTY_FORM: EmployeForm = {
       <button class="btn btn-primary" (click)="openCreate()">+ Nouvel employe</button>
     </header>
 
+    @if (success()) { <p class="text-muted" role="status">{{ success() }}</p> }
+
     <div class="flex-between" style="margin-bottom:14px">
       <app-search-bar [(value)]="search" placeholder="Rechercher par nom, email, role..."></app-search-bar>
       <span class="text-muted" style="font-size:12.5px">{{ filtered().length }} resultat(s)</span>
     </div>
 
     <div class="table-wrap">
-      @if (filtered().length === 0) {
+      @if (loading()) {
+        <p class="text-muted" style="padding:20px">Chargement des employes...</p>
+      } @else if (pageError()) {
+        <p class="hint" role="alert" style="padding:20px">{{ pageError() }}</p>
+      } @else if (filtered().length === 0) {
         <div class="empty-state">
           <h3>Aucun employe</h3>
           <p>Essayez un autre terme de recherche ou ajoutez-en un nouveau.</p>
@@ -96,6 +103,7 @@ const EMPTY_FORM: EmployeForm = {
                   <option value="MAGASINIER">Magasinier</option>
                   <option value="AGENT">Agent</option>
                   <option value="COMPTABLE">Comptable</option>
+                  <option value="LECTURE_SEULE">Lecture seule</option>
                 </select>
               </div>
               @if (!editing()) {
@@ -120,6 +128,9 @@ export class EmployesComponent implements OnInit {
   search = '';
   employes = signal<Employe[]>([]);
   modalOpen = signal(false);
+  loading = signal(true);
+  pageError = signal<string | null>(null);
+  success = signal<string | null>(null);
   editing = signal<Employe | null>(null);
   error = signal<string | null>(null);
   form: EmployeForm = { ...EMPTY_FORM };
@@ -139,11 +150,18 @@ export class EmployesComponent implements OnInit {
   constructor(private employeService: EmployeService) {}
 
   ngOnInit(): void {
-    this.employeService.load().subscribe();
     this.employeService.data$.subscribe((data) => this.employes.set(data));
+    this.employeService.load().subscribe({
+      next: () => this.loading.set(false),
+      error: (error: unknown) => {
+        this.loading.set(false);
+        this.pageError.set(getApiErrorMessage(error));
+      },
+    });
   }
 
   openCreate(): void {
+    this.success.set(null);
     this.editing.set(null);
     this.form = { ...EMPTY_FORM };
     this.error.set(null);
@@ -151,6 +169,7 @@ export class EmployesComponent implements OnInit {
   }
 
   openEdit(e: Employe): void {
+    this.success.set(null);
     this.editing.set(e);
     this.form = { nom: e.nom, cin: e.cin, email: e.email, telephone: e.telephone ?? '', role: e.role, motDePasse: '' };
     this.error.set(null);
@@ -169,19 +188,34 @@ export class EmployesComponent implements OnInit {
     const editing = this.editing();
     if (editing) {
       const { motDePasse, ...rest } = this.form;
-      this.employeService.update(editing.id, rest).subscribe(() => this.closeModal());
+      this.employeService.updateEmploye(editing.id, rest).subscribe({
+        next: () => {
+          this.success.set('Employe mis a jour.');
+          this.closeModal();
+        },
+        error: (error: unknown) => this.error.set(getApiErrorMessage(error)),
+      });
     } else {
       if (!this.form.motDePasse || this.form.motDePasse.length < 8) {
         this.error.set('Le mot de passe doit contenir au moins 8 caracteres');
         return;
       }
-      this.employeService.createEmploye(this.form).subscribe(() => this.closeModal());
+      this.employeService.createEmploye(this.form).subscribe({
+        next: () => {
+          this.success.set('Employe cree.');
+          this.closeModal();
+        },
+        error: (error: unknown) => this.error.set(getApiErrorMessage(error)),
+      });
     }
   }
 
   remove(e: Employe): void {
     if (confirm(`Supprimer l'employe "${e.nom}" ?`)) {
-      this.employeService.delete(e.id).subscribe();
+      this.employeService.deleteEmploye(e.id).subscribe({
+        next: () => this.success.set('Employe supprime.'),
+        error: (error: unknown) => this.pageError.set(getApiErrorMessage(error)),
+      });
     }
   }
 }

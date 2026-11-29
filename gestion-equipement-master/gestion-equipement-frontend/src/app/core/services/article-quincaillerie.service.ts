@@ -1,38 +1,26 @@
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
-import { MockCrudService } from './mock-crud.service';
-import { ArticleQuincaillerie, EtatEquipement } from '../models/equipement.model';
-import { CategorieService } from './categorie.service';
+import { ApiCrudService } from './api-crud.service';
+import { ArticleQuincaillerie } from '../models/equipement.model';
+
+export type ArticleQuincaillerieRequest = Omit<ArticleQuincaillerie, 'id' | 'etat' | 'categorieNom'>;
 
 @Injectable({ providedIn: 'root' })
-export class ArticleQuincaillerieService extends MockCrudService<ArticleQuincaillerie> {
-  constructor(http: HttpClient, private categorieService: CategorieService) {
-    super(http, 'assets/data/articles.json');
+export class ArticleQuincaillerieService extends ApiCrudService<ArticleQuincaillerie> {
+  constructor(http: HttpClient) {
+    super(http, 'articles-quincaillerie');
   }
 
-  /**
-   * Mirrors ArticleQuincaillerieService#create on the backend: etat
-   * depends on stock quantity rather than being freely settable.
-   */
-  createArticle(data: Omit<ArticleQuincaillerie, 'id' | 'etat' | 'categorieNom'>): Observable<ArticleQuincaillerie> {
-    const categorie = this.categorieService.getById(data.categorieId);
-    const article: ArticleQuincaillerie = {
-      ...data,
-      id: this.generateId('art'),
-      etat: data.quantiteStock > 0 ? EtatEquipement.DISPONIBLE : EtatEquipement.RETIRE,
-      categorieNom: categorie?.nom,
-    };
-    return this.create(article);
+  createArticle(data: ArticleQuincaillerieRequest): Observable<ArticleQuincaillerie> {
+    return this.create(data);
   }
 
-  updateArticle(id: string, changes: Partial<ArticleQuincaillerie>): Observable<ArticleQuincaillerie | undefined> {
-    if (changes.quantiteStock !== undefined) {
-      changes = {
-        ...changes,
-        etat: changes.quantiteStock > 0 ? EtatEquipement.DISPONIBLE : EtatEquipement.RETIRE,
-      };
-    }
-    return this.update(id, changes);
+  updateArticle(id: string, data: ArticleQuincaillerieRequest): Observable<ArticleQuincaillerie> {
+    return this.update(id, data);
+  }
+
+  deleteArticle(id: string): Observable<void> {
+    return this.delete(id);
   }
 }

@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { AuthService } from '../../core/services/auth.service';
+import { getApiErrorMessage } from '../../core/services/api-error';
 
 @Component({
   selector: 'app-login',
@@ -41,16 +42,6 @@ import { AuthService } from '../../core/services/auth.service';
           </button>
         </form>
 
-        <div class="demo-accounts">
-          <div class="demo-title">Comptes de demonstration (prototype)</div>
-          <ul>
-            <li><span class="mono">admin&#64;quincaillerie.tn</span> - Administrateur</li>
-            <li><span class="mono">magasinier&#64;quincaillerie.tn</span> - Magasinier</li>
-            <li><span class="mono">agent&#64;quincaillerie.tn</span> - Agent</li>
-            <li><span class="mono">comptable&#64;quincaillerie.tn</span> - Comptable</li>
-          </ul>
-          <div class="text-muted" style="font-size:12px">Mot de passe pour tous : <span class="mono">Password123!</span></div>
-        </div>
       </div>
     </div>
   `,
@@ -80,18 +71,6 @@ import { AuthService } from '../../core/services/auth.service';
     }
     .brand-name { font-family: var(--font-display); text-transform: uppercase; font-size: 16px; line-height: 1.1; }
     .brand-sub { font-size: 11px; color: var(--muted); }
-    .demo-accounts {
-      margin-top: 22px;
-      padding-top: 16px;
-      border-top: 1px solid var(--border);
-    }
-    .demo-title {
-      font-family: var(--font-mono); font-size: 10.5px;
-      text-transform: uppercase; letter-spacing: 0.06em;
-      color: var(--muted); margin-bottom: 8px;
-    }
-    .demo-accounts ul { list-style: none; padding: 0; margin: 0 0 8px; font-size: 12.5px; }
-    .demo-accounts li { padding: 2px 0; }
   `]
 })
 export class LoginComponent {
@@ -110,9 +89,9 @@ export class LoginComponent {
         this.loading.set(false);
         this.router.navigateByUrl('/dashboard');
       },
-      error: (err: Error) => {
+      error: (error: unknown) => {
         this.loading.set(false);
-        this.error.set(err.message);
+        this.error.set(getApiErrorMessage(error));
       },
     });
   }

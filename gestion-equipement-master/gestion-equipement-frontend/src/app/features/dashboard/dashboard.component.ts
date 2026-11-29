@@ -9,7 +9,9 @@ import { VenteService } from '../../core/services/vente.service';
 import { AuthService } from '../../core/services/auth.service';
 import { EtatEquipement } from '../../core/models/equipement.model';
 import { StatutLocation } from '../../core/models/location.model';
+import { StatutVente } from '../../core/models/vente.model';
 import { BadgeComponent } from '../../shared/components/badge/badge.component';
+import { getApiErrorMessage } from '../../core/services/api-error';
 
 @Component({
   selector: 'app-dashboard',
@@ -22,6 +24,9 @@ import { BadgeComponent } from '../../shared/components/badge/badge.component';
         <h1>Bonjour, {{ firstName() }}</h1>
       </div>
     </header>
+
+    @if (!loaded() && !loadError()) { <p class="text-muted">Chargement du tableau de bord...</p> }
+    @if (loadError()) { <p class="hint" role="alert">{{ loadError() }}</p> }
 
     @if (loaded()) {
       <div class="stat-grid">
@@ -75,6 +80,7 @@ import { BadgeComponent } from '../../shared/components/badge/badge.component';
 })
 export class DashboardComponent implements OnInit {
   loaded = signal(false);
+  loadError = signal<string | null>(null);
   machinesDisponibles = signal(0);
   locationsEnCours = signal(0);
   articlesRuptureStock = signal(0);
@@ -102,12 +108,13 @@ export class DashboardComponent implements OnInit {
       this.clientService.load(),
       this.locationService.load(),
       this.venteService.load(),
-    ]).subscribe(() => {
+    ]).subscribe({
+      next: () => {
       this.machinesDisponibles.set(
         this.machineService.getAll().filter((m) => m.etat === EtatEquipement.DISPONIBLE).length
       );
       this.articlesRuptureStock.set(
-        this.articleService.getAll().filter((a) => a.quantiteStock <= (a.seuilReappro ?? 0)).length
+        this.articleService.getAll().filter((a) => a.quantiteStock === 0).length
       );
       this.clientsCount.set(this.clientService.getAll().length);
 
@@ -121,11 +128,17 @@ export class DashboardComponent implements OnInit {
           .getAll()
           .filter((v) => {
             const d = new Date(v.date);
-            return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear();
+            return (
+              v.statut === StatutVente.VALIDEE &&
+              d.getMonth() === now.getMonth() &&
+              d.getFullYear() === now.getFullYear()
+            );
           }).length
       );
 
       this.loaded.set(true);
+      },
+      error: (error: unknown) => this.loadError.set(getApiErrorMessage(error)),
     });
   }
 }

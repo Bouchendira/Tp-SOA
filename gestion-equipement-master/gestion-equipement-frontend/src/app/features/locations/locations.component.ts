@@ -10,6 +10,9 @@ import { Client } from '../../core/models/client.model';
 import { Machine, EtatEquipement } from '../../core/models/equipement.model';
 import { SearchBarComponent } from '../../shared/components/search-bar/search-bar.component';
 import { BadgeComponent } from '../../shared/components/badge/badge.component';
+import { AuthService } from '../../core/services/auth.service';
+import { RoleEmploye } from '../../core/models/employe.model';
+import { getApiErrorMessage } from '../../core/services/api-error';
 
 interface LocationForm {
   clientId: string; machineId: string; dateDebut: string; dateFinPrevue: string;
@@ -31,8 +34,12 @@ const EMPTY_FORM: LocationForm = {
         <span class="eyebrow">Activite</span>
         <h1>Locations</h1>
       </div>
-      <button class="btn btn-primary" (click)="openCreate()">+ Nouvelle location</button>
+      @if (canManage()) {
+        <button class="btn btn-primary" (click)="openCreate()">+ Nouvelle location</button>
+      }
     </header>
+
+    @if (success()) { <p class="text-muted" role="status">{{ success() }}</p> }
 
     <div class="flex-between" style="margin-bottom:14px">
       <app-search-bar [(value)]="search" placeholder="Rechercher par client, machine..."></app-search-bar>
@@ -40,7 +47,11 @@ const EMPTY_FORM: LocationForm = {
     </div>
 
     <div class="table-wrap">
-      @if (filtered().length === 0) {
+      @if (loading()) {
+        <p class="text-muted" style="padding:20px">Chargement des locations...</p>
+      } @else if (pageError()) {
+        <p class="hint" role="alert" style="padding:20px">{{ pageError() }}</p>
+      } @else if (filtered().length === 0) {
         <div class="empty-state">
           <h3>Aucune location</h3>
           <p>Essayez un autre terme de recherche ou creez-en une nouvelle.</p>
@@ -59,11 +70,14 @@ const EMPTY_FORM: LocationForm = {
                 <td class="num">{{ loc.dateFinPrevue }}</td>
                 <td class="num">{{ loc.dateRetour || '-' }}</td>
                 <td><app-badge [value]="loc.statut"></app-badge></td>
-                <td class="row-actions">
-                  @if (loc.statut === 'EN_COURS') {
-                    <button class="btn btn-sm" (click)="retour(loc)">Marquer retournee</button>
+                @if (canManage()) {
+                  <td class="row-actions">
+                    @if (loc.statut === 'EN_COURS') {
+                      <button class="btn btn-sm" (click)="retour(loc)">Marquer retournee</button>
+                      <button class="btn btn-sm btn-danger" (click)="annuler(loc)">Annuler</button>
+                }
+                  </td>
                   }
-                </td>
               </tr>
             }
           </tbody>
@@ -142,6 +156,9 @@ export class LocationsComponent implements OnInit {
   clients = signal<Client[]>([]);
   machines = signal<Machine[]>([]);
   modalOpen = signal(false);
+  loading = signal(true);
+  pageError = signal<string | null>(null);
+  success = signal<string | null>(null);
   error = signal<string | null>(null);
   form: LocationForm = { ...EMPTY_FORM };
 
@@ -159,18 +176,29 @@ export class LocationsComponent implements OnInit {
   constructor(
     private locationService: LocationService,
     private clientService: ClientService,
-    private machineService: MachineService
+    private machineService: MachineService,
+    private auth: AuthService
   ) {}
 
+  canManage(): boolean {
+    return this.auth.hasRole(RoleEmploye.ADMINISTRATEUR, RoleEmploye.AGENT);
+  }
+
   ngOnInit(): void {
-    forkJoin([this.locationService.load(), this.clientService.load(), this.machineService.load()]).subscribe(() => {
-      this.clients.set(this.clientService.getAll());
-    });
     this.locationService.data$.subscribe((data) => this.locations.set(data));
+    this.clientService.data$.subscribe((data) => this.clients.set(data));
     this.machineService.data$.subscribe((data) => this.machines.set(data));
+    forkJoin([this.locationService.load(), this.clientService.load(), this.machineService.load()]).subscribe({
+      next: () => this.loading.set(false),
+      error: (error: unknown) => {
+        this.loading.set(false);
+        this.pageError.set(getApiErrorMessage(error));
+      },
+    });
   }
 
   openCreate(): void {
+    this.success.set(null);
     this.form = { ...EMPTY_FORM };
     this.error.set(null);
     this.modalOpen.set(true);
@@ -197,14 +225,29 @@ export class LocationsComponent implements OnInit {
         modeLivraison: this.form.modeLivraison,
       })
       .subscribe({
-        next: () => this.closeModal(),
-        error: (err: Error) => this.error.set(err.message),
+        next: () => {
+          this.success.set('Location creee.');
+          this.closeModal();
+        },
+        error: (error: unknown) => this.error.set(getApiErrorMessage(error)),
       });
   }
 
   retour(loc: Location): void {
     if (confirm(`Marquer la location de "${loc.machineNom}" comme retournee aujourd'hui ?`)) {
-      this.locationService.terminerLocation(loc.id).subscribe();
+      this.locationService.terminerLocation(loc.id).subscribe({
+        next: () => this.success.set('Retour de la location enregistre.'),
+        error: (error: unknown) => this.pageError.set(getApiErrorMessage(error)),
+      });
+    }
+  }
+
+  annuler(loc: Location): void {
+    if (confirm(`Annuler la location de "${loc.machineNom}" ?`)) {
+      this.locationService.annulerLocation(loc.id).subscribe({
+        next: () => this.success.set('Location annulee.'),
+        error: (error: unknown) => this.pageError.set(getApiErrorMessage(error)),
+      });
     }
   }
 }

@@ -1,37 +1,38 @@
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { Observable } from 'rxjs';
-import { MockCrudService } from './mock-crud.service';
-import { EtatEquipement, Machine } from '../models/equipement.model';
-import { CategorieService } from './categorie.service';
+import { Observable, tap } from 'rxjs';
+import { ApiCrudService } from './api-crud.service';
+import { Machine } from '../models/equipement.model';
+
+export type MachineRequest = Omit<Machine, 'id' | 'etat' | 'categorieNom'>;
 
 @Injectable({ providedIn: 'root' })
-export class MachineService extends MockCrudService<Machine> {
-  constructor(http: HttpClient, private categorieService: CategorieService) {
-    super(http, 'assets/data/machines.json');
+export class MachineService extends ApiCrudService<Machine> {
+  constructor(http: HttpClient) {
+    super(http, 'machines');
   }
 
-  /**
-   * Mirrors MachineService#create on the backend: a newly created
-   * machine always starts DISPONIBLE, regardless of what the form sends.
-   */
-  createMachine(data: Omit<Machine, 'id' | 'etat' | 'categorieNom'>): Observable<Machine> {
-    const categorie = this.categorieService.getById(data.categorieId);
-    const machine: Machine = {
-      ...data,
-      id: this.generateId('mac'),
-      etat: EtatEquipement.DISPONIBLE,
-      categorieNom: categorie?.nom,
-    };
-    return this.create(machine);
+  createMachine(data: MachineRequest): Observable<Machine> {
+    return this.create(data);
   }
 
-  /** Business action: marks a machine as under maintenance. */
-  setEnMaintenance(id: string): Observable<Machine | undefined> {
-    return this.update(id, { etat: EtatEquipement.EN_MAINTENANCE });
+  updateMachine(id: string, data: MachineRequest): Observable<Machine> {
+    return this.update(id, data);
   }
 
-  setDisponible(id: string): Observable<Machine | undefined> {
-    return this.update(id, { etat: EtatEquipement.DISPONIBLE });
+  setEnMaintenance(id: string): Observable<Machine> {
+    return this.http
+      .post<Machine>(`${this.url}/${id}/maintenance`, {})
+      .pipe(tap((machine) => this.replace(machine)));
+  }
+
+  setDisponible(id: string): Observable<Machine> {
+    return this.http
+      .post<Machine>(`${this.url}/${id}/fin-maintenance`, {})
+      .pipe(tap((machine) => this.replace(machine)));
+  }
+
+  deleteMachine(id: string): Observable<void> {
+    return this.delete(id);
   }
 }

@@ -1,48 +1,42 @@
 import { Injectable, PLATFORM_ID, inject, signal } from '@angular/core';
+import { HttpClient } from '@angular/common/http';
 import { isPlatformBrowser } from '@angular/common';
-import { Observable, throwError, of } from 'rxjs';
-import { delay, map, switchMap } from 'rxjs/operators';
-import { EmployeService } from './employe.service';
-import { Employe, RoleEmploye } from '../models/employe.model';
+import { Observable, map, tap } from 'rxjs';
+import { environment } from '../../../environments/environment';
+import { RoleEmploye } from '../models/employe.model';
 
-const STORAGE_KEY = 'gestion-equipement.currentUser';
+const USER_STORAGE_KEY = 'gestion-equipement.currentUser';
+const TOKEN_STORAGE_KEY = 'gestion-equipement.token';
+
+interface LoginResponse {
+  token: string;
+  nom: string;
+  role: RoleEmploye;
+}
 
 export interface AuthenticatedUser {
-  id: string;
   nom: string;
   email: string;
   role: RoleEmploye;
 }
 
-/**
- * PROTOTYPE ONLY. Simulates POST /api/auth/login against the local
- * employe mock data instead of calling the real Spring Boot endpoint,
- * and stores a fake "session" in localStorage so a page refresh keeps
- * the user logged in (same UX as the real JWT-based flow will have,
- * just without an actual signed token to validate).
- *
- * SSR NOTE: localStorage does not exist on the server. Every access is
- * guarded behind isPlatformBrowser() so this service is safe to inject
- * during server-side rendering (it just behaves as "logged out" on the
- * server, which is correct - the real session state only matters once
- * the app hydrates in the browser).
- */
 @Injectable({ providedIn: 'root' })
 export class AuthService {
-  private platformId = inject(PLATFORM_ID);
-  private isBrowser = isPlatformBrowser(this.platformId);
-
-  private currentUserSignal = signal<AuthenticatedUser | null>(this.readFromStorage());
+  private readonly isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
+  private readonly http = inject(HttpClient);
+  private readonly currentUserSignal = signal<AuthenticatedUser | null>(this.readFromStorage());
   readonly user = this.currentUserSignal.asReadonly();
-
-  constructor(private employeService: EmployeService) {}
 
   currentUser(): AuthenticatedUser | null {
     return this.currentUserSignal();
   }
 
+  token(): string | null {
+    return this.isBrowser ? localStorage.getItem(TOKEN_STORAGE_KEY) : null;
+  }
+
   isLoggedIn(): boolean {
-    return this.currentUserSignal() !== null;
+    return this.currentUserSignal() !== null && this.token() !== null;
   }
 
   hasRole(...roles: RoleEmploye[]): boolean {
@@ -51,39 +45,29 @@ export class AuthService {
   }
 
   login(email: string, motDePasse: string): Observable<AuthenticatedUser> {
-    return this.employeService.load().pipe(
-      switchMap(() => {
-        const employe: Employe | undefined = this.employeService
-          .getAll()
-          .find((e) => e.email.toLowerCase() === email.toLowerCase());
-
-        if (!employe || employe.motDePasse !== motDePasse) {
-          return throwError(() => new Error('Email ou mot de passe incorrect'));
-        }
-
-        const user: AuthenticatedUser = {
-          id: employe.id,
-          nom: employe.nom,
-          email: employe.email,
-          role: employe.role,
-        };
-        return of(user);
-      }),
-      delay(300),
-      map((user) => {
-        this.currentUserSignal.set(user);
-        if (this.isBrowser) {
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(user));
-        }
-        return user;
-      })
-    );
+    return this.http
+      .post<LoginResponse>(`${environment.apiUrl}/auth/login`, { email, motDePasse })
+      .pipe(
+        map((response) => ({
+          user: { nom: response.nom, email, role: response.role },
+          token: response.token,
+        })),
+        tap(({ user, token }) => {
+          this.currentUserSignal.set(user);
+          if (this.isBrowser) {
+            localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(user));
+            localStorage.setItem(TOKEN_STORAGE_KEY, token);
+          }
+        }),
+        map(({ user }) => user)
+      );
   }
 
   logout(): void {
     this.currentUserSignal.set(null);
     if (this.isBrowser) {
-      localStorage.removeItem(STORAGE_KEY);
+      localStorage.removeItem(USER_STORAGE_KEY);
+      localStorage.removeItem(TOKEN_STORAGE_KEY);
     }
   }
 
@@ -91,7 +75,16 @@ export class AuthService {
     if (!this.isBrowser) {
       return null;
     }
-    const raw = localStorage.getItem(STORAGE_KEY);
-    return raw ? (JSON.parse(raw) as AuthenticatedUser) : null;
+    const raw = localStorage.getItem(USER_STORAGE_KEY);
+    if (!raw || !localStorage.getItem(TOKEN_STORAGE_KEY)) {
+      return null;
+    }
+    try {
+      return JSON.parse(raw) as AuthenticatedUser;
+    } catch {
+      localStorage.removeItem(USER_STORAGE_KEY);
+      localStorage.removeItem(TOKEN_STORAGE_KEY);
+      return null;
+    }
   }
 }

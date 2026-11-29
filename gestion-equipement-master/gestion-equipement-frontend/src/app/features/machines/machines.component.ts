@@ -8,6 +8,9 @@ import { Machine, EtatEquipement } from '../../core/models/equipement.model';
 import { Categorie } from '../../core/models/categorie.model';
 import { SearchBarComponent } from '../../shared/components/search-bar/search-bar.component';
 import { BadgeComponent } from '../../shared/components/badge/badge.component';
+import { AuthService } from '../../core/services/auth.service';
+import { RoleEmploye } from '../../core/models/employe.model';
+import { getApiErrorMessage } from '../../core/services/api-error';
 
 interface MachineForm {
   nom: string;
@@ -41,8 +44,12 @@ const EMPTY_FORM: MachineForm = {
         <span class="eyebrow">Inventaire</span>
         <h1>Machines</h1>
       </div>
-      <button class="btn btn-primary" (click)="openCreate()">+ Nouvelle machine</button>
+      @if (canManage()) {
+        <button class="btn btn-primary" (click)="openCreate()">+ Nouvelle machine</button>
+      }
     </header>
+
+    @if (success()) { <p class="text-muted" role="status">{{ success() }}</p> }
 
     <div class="flex-between" style="margin-bottom:14px">
       <app-search-bar [(value)]="search" placeholder="Rechercher par nom, marque, N/S..."></app-search-bar>
@@ -50,7 +57,11 @@ const EMPTY_FORM: MachineForm = {
     </div>
 
     <div class="table-wrap">
-      @if (filtered().length === 0) {
+      @if (loading()) {
+        <p class="text-muted" style="padding:20px">Chargement des machines...</p>
+      } @else if (pageError()) {
+        <p class="hint" role="alert" style="padding:20px">{{ pageError() }}</p>
+      } @else if (filtered().length === 0) {
         <div class="empty-state">
           <h3>Aucune machine</h3>
           <p>Essayez un autre terme de recherche ou ajoutez-en une nouvelle.</p>
@@ -74,15 +85,17 @@ const EMPTY_FORM: MachineForm = {
                 <td class="mono">{{ m.numeroSerie }}</td>
                 <td class="num">{{ m.prixLocationJourHT | number:'1.2-2' }} DT</td>
                 <td><app-badge [value]="m.etat"></app-badge></td>
-                <td class="row-actions">
-                  @if (m.etat === 'EN_MAINTENANCE') {
-                    <button class="btn btn-sm" (click)="setDisponible(m)">Fin maintenance</button>
-                  } @else if (m.etat === 'DISPONIBLE') {
-                    <button class="btn btn-sm" (click)="setMaintenance(m)">Maintenance</button>
+                @if (canManage()) {
+                  <td class="row-actions">
+                    @if (m.etat === 'EN_MAINTENANCE') {
+                      <button class="btn btn-sm" (click)="setDisponible(m)">Fin maintenance</button>
+                    } @else if (m.etat === 'DISPONIBLE') {
+                      <button class="btn btn-sm" (click)="setMaintenance(m)">Maintenance</button>
+                    }
+                    <button class="btn btn-sm" (click)="openEdit(m)">Modifier</button>
+                    <button class="btn btn-sm btn-danger" (click)="remove(m)">Supprimer</button>
+                  </td>
                   }
-                  <button class="btn btn-sm" (click)="openEdit(m)">Modifier</button>
-                  <button class="btn btn-sm btn-danger" (click)="remove(m)">Supprimer</button>
-                </td>
               </tr>
             }
           </tbody>
@@ -169,6 +182,9 @@ export class MachinesComponent implements OnInit {
   machines = signal<Machine[]>([]);
   categories = signal<Categorie[]>([]);
   modalOpen = signal(false);
+  loading = signal(true);
+  pageError = signal<string | null>(null);
+  success = signal<string | null>(null);
   editing = signal<Machine | null>(null);
   error = signal<string | null>(null);
   form: MachineForm = { ...EMPTY_FORM };
@@ -186,16 +202,30 @@ export class MachinesComponent implements OnInit {
     );
   });
 
-  constructor(private machineService: MachineService, private categorieService: CategorieService) {}
+  constructor(
+    private machineService: MachineService,
+    private categorieService: CategorieService,
+    private auth: AuthService
+  ) {}
+
+  canManage(): boolean {
+    return this.auth.hasRole(RoleEmploye.ADMINISTRATEUR, RoleEmploye.MAGASINIER);
+  }
 
   ngOnInit(): void {
-    forkJoin([this.machineService.load(), this.categorieService.load()]).subscribe(() => {
-      this.categories.set(this.categorieService.getAll());
-    });
     this.machineService.data$.subscribe((data) => this.machines.set(data));
+    this.categorieService.data$.subscribe((data) => this.categories.set(data));
+    forkJoin([this.machineService.load(), this.categorieService.load()]).subscribe({
+      next: () => this.loading.set(false),
+      error: (error: unknown) => {
+        this.loading.set(false);
+        this.pageError.set(getApiErrorMessage(error));
+      },
+    });
   }
 
   openCreate(): void {
+    this.success.set(null);
     this.editing.set(null);
     this.form = { ...EMPTY_FORM, tauxTVA: 19 };
     this.error.set(null);
@@ -203,6 +233,7 @@ export class MachinesComponent implements OnInit {
   }
 
   openEdit(m: Machine): void {
+    this.success.set(null);
     this.editing.set(m);
     this.form = {
       nom: m.nom, description: m.description ?? '', marque: m.marque ?? '', modele: m.modele ?? '',
@@ -235,32 +266,50 @@ export class MachinesComponent implements OnInit {
       categorieId: this.form.categorieId,
       numeroSerie: this.form.numeroSerie,
       prixLocationJourHT: this.form.prixLocationJourHT ?? undefined,
-      dateAcquisition: this.form.dateAcquisition,
+      dateAcquisition: this.form.dateAcquisition || undefined,
       intervalleMaintenanceJours: this.form.intervalleMaintenanceJours ?? undefined,
       caution: this.form.caution ?? undefined,
     };
 
     if (editing) {
-      const categorie = this.categorieService.getById(payload.categorieId);
-      this.machineService
-        .update(editing.id, { ...payload, categorieNom: categorie?.nom })
-        .subscribe(() => this.closeModal());
+      this.machineService.updateMachine(editing.id, payload).subscribe({
+        next: () => {
+          this.success.set('Machine mise a jour.');
+          this.closeModal();
+        },
+        error: (error: unknown) => this.error.set(getApiErrorMessage(error)),
+      });
     } else {
-      this.machineService.createMachine(payload).subscribe(() => this.closeModal());
+      this.machineService.createMachine(payload).subscribe({
+        next: () => {
+          this.success.set('Machine creee.');
+          this.closeModal();
+        },
+        error: (error: unknown) => this.error.set(getApiErrorMessage(error)),
+      });
     }
   }
 
   setMaintenance(m: Machine): void {
-    this.machineService.setEnMaintenance(m.id).subscribe();
+    this.machineService.setEnMaintenance(m.id).subscribe({
+      next: () => this.success.set('Machine passee en maintenance.'),
+      error: (error: unknown) => this.pageError.set(getApiErrorMessage(error)),
+    });
   }
 
   setDisponible(m: Machine): void {
-    this.machineService.setDisponible(m.id).subscribe();
+    this.machineService.setDisponible(m.id).subscribe({
+      next: () => this.success.set('Machine remise en disponibilite.'),
+      error: (error: unknown) => this.pageError.set(getApiErrorMessage(error)),
+    });
   }
 
   remove(m: Machine): void {
     if (confirm(`Supprimer la machine "${m.nom}" ?`)) {
-      this.machineService.delete(m.id).subscribe();
+      this.machineService.deleteMachine(m.id).subscribe({
+        next: () => this.success.set('Machine supprimee.'),
+        error: (error: unknown) => this.pageError.set(getApiErrorMessage(error)),
+      });
     }
   }
 }

@@ -1,17 +1,24 @@
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
-import { MockCrudService } from './mock-crud.service';
+import { ApiCrudService } from './api-crud.service';
 import { Categorie } from '../models/categorie.model';
 
 @Injectable({ providedIn: 'root' })
-export class CategorieService extends MockCrudService<Categorie> {
+export class CategorieService extends ApiCrudService<Categorie> {
   constructor(http: HttpClient) {
-    super(http, 'assets/data/categories.json');
+    super(http, 'categories');
   }
 
   createCategorie(data: Omit<Categorie, 'id'>): Observable<Categorie> {
-    const categorie: Categorie = { ...data, id: this.generateId('cat') };
-    return this.create(categorie);
+    return this.create(data);
+  }
+
+  updateCategorie(id: string, data: Omit<Categorie, 'id'>): Observable<Categorie> {
+    return this.update(id, data);
+  }
+
+  deleteCategorie(id: string): Observable<void> {
+    return this.delete(id);
   }
 }

@@ -8,6 +8,9 @@ import { ArticleQuincaillerie } from '../../core/models/equipement.model';
 import { Categorie } from '../../core/models/categorie.model';
 import { SearchBarComponent } from '../../shared/components/search-bar/search-bar.component';
 import { BadgeComponent } from '../../shared/components/badge/badge.component';
+import { AuthService } from '../../core/services/auth.service';
+import { RoleEmploye } from '../../core/models/employe.model';
+import { getApiErrorMessage } from '../../core/services/api-error';
 
 interface ArticleForm {
   nom: string; description: string; marque: string;
@@ -30,8 +33,12 @@ const EMPTY_FORM: ArticleForm = {
         <span class="eyebrow">Inventaire</span>
         <h1>Quincaillerie</h1>
       </div>
-      <button class="btn btn-primary" (click)="openCreate()">+ Nouvel article</button>
+      @if (canManage()) {
+        <button class="btn btn-primary" (click)="openCreate()">+ Nouvel article</button>
+      }
     </header>
+
+    @if (success()) { <p class="text-muted" role="status">{{ success() }}</p> }
 
     <div class="flex-between" style="margin-bottom:14px">
       <app-search-bar [(value)]="search" placeholder="Rechercher par nom, code-barre..."></app-search-bar>
@@ -39,7 +46,11 @@ const EMPTY_FORM: ArticleForm = {
     </div>
 
     <div class="table-wrap">
-      @if (filtered().length === 0) {
+      @if (loading()) {
+        <p class="text-muted" style="padding:20px">Chargement des articles...</p>
+      } @else if (pageError()) {
+        <p class="hint" role="alert" style="padding:20px">{{ pageError() }}</p>
+      } @else if (filtered().length === 0) {
         <div class="empty-state">
           <h3>Aucun article</h3>
           <p>Essayez un autre terme de recherche ou ajoutez-en un nouveau.</p>
@@ -65,10 +76,12 @@ const EMPTY_FORM: ArticleForm = {
                 </td>
                 <td class="num">{{ a.prixVenteHT | number:'1.2-2' }} DT</td>
                 <td><app-badge [value]="a.etat"></app-badge></td>
-                <td class="row-actions">
-                  <button class="btn btn-sm" (click)="openEdit(a)">Modifier</button>
-                  <button class="btn btn-sm btn-danger" (click)="remove(a)">Supprimer</button>
-                </td>
+                @if (canManage()) {
+                  <td class="row-actions">
+                    <button class="btn btn-sm" (click)="openEdit(a)">Modifier</button>
+                    <button class="btn btn-sm btn-danger" (click)="remove(a)">Supprimer</button>
+                  </td>
+                }
               </tr>
             }
           </tbody>
@@ -147,6 +160,9 @@ export class ArticlesComponent implements OnInit {
   articles = signal<ArticleQuincaillerie[]>([]);
   categories = signal<Categorie[]>([]);
   modalOpen = signal(false);
+  loading = signal(true);
+  pageError = signal<string | null>(null);
+  success = signal<string | null>(null);
   editing = signal<ArticleQuincaillerie | null>(null);
   error = signal<string | null>(null);
   form: ArticleForm = { ...EMPTY_FORM };
@@ -163,16 +179,30 @@ export class ArticlesComponent implements OnInit {
     );
   });
 
-  constructor(private articleService: ArticleQuincaillerieService, private categorieService: CategorieService) {}
+  constructor(
+    private articleService: ArticleQuincaillerieService,
+    private categorieService: CategorieService,
+    private auth: AuthService
+  ) {}
+
+  canManage(): boolean {
+    return this.auth.hasRole(RoleEmploye.ADMINISTRATEUR, RoleEmploye.MAGASINIER);
+  }
 
   ngOnInit(): void {
-    forkJoin([this.articleService.load(), this.categorieService.load()]).subscribe(() => {
-      this.categories.set(this.categorieService.getAll());
-    });
     this.articleService.data$.subscribe((data) => this.articles.set(data));
+    this.categorieService.data$.subscribe((data) => this.categories.set(data));
+    forkJoin([this.articleService.load(), this.categorieService.load()]).subscribe({
+      next: () => this.loading.set(false),
+      error: (error: unknown) => {
+        this.loading.set(false);
+        this.pageError.set(getApiErrorMessage(error));
+      },
+    });
   }
 
   openCreate(): void {
+    this.success.set(null);
     this.editing.set(null);
     this.form = { ...EMPTY_FORM, tauxTVA: 19 };
     this.error.set(null);
@@ -180,6 +210,7 @@ export class ArticlesComponent implements OnInit {
   }
 
   openEdit(a: ArticleQuincaillerie): void {
+    this.success.set(null);
     this.editing.set(a);
     this.form = {
       nom: a.nom, description: a.description ?? '', marque: a.marque ?? '',
@@ -209,18 +240,30 @@ export class ArticlesComponent implements OnInit {
     };
 
     if (editing) {
-      const categorie = this.categorieService.getById(payload.categorieId);
-      this.articleService
-        .updateArticle(editing.id, { ...payload, categorieNom: categorie?.nom })
-        .subscribe(() => this.closeModal());
+      this.articleService.updateArticle(editing.id, payload).subscribe({
+        next: () => {
+          this.success.set('Article mis a jour.');
+          this.closeModal();
+        },
+        error: (error: unknown) => this.error.set(getApiErrorMessage(error)),
+      });
     } else {
-      this.articleService.createArticle(payload).subscribe(() => this.closeModal());
+      this.articleService.createArticle(payload).subscribe({
+        next: () => {
+          this.success.set('Article cree.');
+          this.closeModal();
+        },
+        error: (error: unknown) => this.error.set(getApiErrorMessage(error)),
+      });
     }
   }
 
   remove(a: ArticleQuincaillerie): void {
     if (confirm(`Supprimer l'article "${a.nom}" ?`)) {
-      this.articleService.delete(a.id).subscribe();
+      this.articleService.deleteArticle(a.id).subscribe({
+        next: () => this.success.set('Article supprime.'),
+        error: (error: unknown) => this.pageError.set(getApiErrorMessage(error)),
+      });
     }
   }
 }
