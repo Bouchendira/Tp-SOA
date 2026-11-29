@@ -78,7 +78,7 @@ Ask for useful filters such as actor, entity, action, or time range. Audit acces
 ];
 
 const MAX_HISTORY_MESSAGES = 8;
-const REQUEST_TIMEOUT_MS = 180_000;
+const REQUEST_TIMEOUT_MS = 500_000;
 
 @Injectable({ providedIn: 'root' })
 export class AssistantChatService {
