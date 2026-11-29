@@ -17,15 +17,19 @@ export abstract class ApiCrudService<T extends { id: string }> {
   }
 
   load(): Observable<T[]> {
-    const params = new HttpParams().set('page', 0).set('size', 100);
-    return this.http.get<PageResponse<T>>(this.url, { params }).pipe(
+    return this.loadFrom(this.url);
+  }
+
+  protected loadFrom(endpoint: string, filters = new HttpParams()): Observable<T[]> {
+    const params = filters.set('page', 0).set('size', 100);
+    return this.http.get<PageResponse<T>>(endpoint, { params }).pipe(
       switchMap((firstPage) => {
         if (firstPage.totalPages <= 1) {
           return of(firstPage.content);
         }
 
         const remainingPages = Array.from({ length: firstPage.totalPages - 1 }, (_, index) =>
-          this.http.get<PageResponse<T>>(this.url, {
+          this.http.get<PageResponse<T>>(endpoint, {
             params: params.set('page', index + 1),
           })
         );

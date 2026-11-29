@@ -16,6 +16,10 @@ export class ArticleQuincaillerieService extends ApiCrudService<ArticleQuincaill
     return this.create(data);
   }
 
+  loadLowStock(): Observable<ArticleQuincaillerie[]> {
+    return this.loadFrom(`${this.url}/low-stock`);
+  }
+
   updateArticle(id: string, data: ArticleQuincaillerieRequest): Observable<ArticleQuincaillerie> {
     return this.update(id, data);
   }

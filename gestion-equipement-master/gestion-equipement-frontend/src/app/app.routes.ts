@@ -46,6 +46,11 @@ export const routes: Routes = [
         loadComponent: () => import('./features/employes/employes.component').then((m) => m.EmployesComponent),
         canActivate: [roleGuard(RoleEmploye.ADMINISTRATEUR)],
       },
+      {
+        path: 'audit-logs',
+        loadComponent: () => import('./features/audit-logs/audit-logs.component').then((m) => m.AuditLogsComponent),
+        canActivate: [roleGuard(RoleEmploye.ADMINISTRATEUR, RoleEmploye.COMPTABLE)],
+      },
     ],
   },
   { path: '**', redirectTo: 'dashboard' },

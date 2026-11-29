@@ -4,7 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { forkJoin } from 'rxjs';
 import { MachineService } from '../../core/services/machine.service';
 import { CategorieService } from '../../core/services/categorie.service';
-import { Machine, EtatEquipement } from '../../core/models/equipement.model';
+import { Machine, MachineDisponibilite } from '../../core/models/equipement.model';
 import { Categorie } from '../../core/models/categorie.model';
 import { SearchBarComponent } from '../../shared/components/search-bar/search-bar.component';
 import { BadgeComponent } from '../../shared/components/badge/badge.component';
@@ -51,9 +51,17 @@ const EMPTY_FORM: MachineForm = {
 
     @if (success()) { <p class="text-muted" role="status">{{ success() }}</p> }
 
-    <div class="flex-between" style="margin-bottom:14px">
+    <div class="flex-between" style="margin-bottom:14px; flex-wrap:wrap; gap:10px">
       <app-search-bar [(value)]="search" placeholder="Rechercher par nom, marque, N/S..."></app-search-bar>
-      <span class="text-muted" style="font-size:12.5px">{{ filtered().length }} resultat(s)</span>
+      <div class="flex gap-8" style="align-items:center; flex-wrap:wrap; justify-content:flex-end">
+        <input id="availabilityStart" type="date" [(ngModel)]="availabilityStart" aria-label="Debut de disponibilite" />
+        <input id="availabilityEnd" type="date" [(ngModel)]="availabilityEnd" aria-label="Fin de disponibilite" />
+        <button class="btn btn-sm btn-primary" (click)="searchAvailability()" [disabled]="loading()">Verifier dates</button>
+        @if (availabilityFilterActive()) {
+          <button class="btn btn-sm" (click)="clearAvailability()" [disabled]="loading()">Tout voir</button>
+        }
+        <span class="text-muted" style="font-size:12.5px">{{ filtered().length }} resultat(s)</span>
+      </div>
     </div>
 
     <div class="table-wrap">
@@ -71,7 +79,7 @@ const EMPTY_FORM: MachineForm = {
           <thead>
             <tr>
               <th>Nom</th><th>Categorie</th><th>N/S</th>
-              <th>Prix location/j</th><th>Etat</th><th></th>
+              <th>Prix location/j</th><th>Etat</th><th>Disponibilite</th><th></th>
             </tr>
           </thead>
           <tbody>
@@ -85,8 +93,23 @@ const EMPTY_FORM: MachineForm = {
                 <td class="mono">{{ m.numeroSerie }}</td>
                 <td class="num">{{ m.prixLocationJourHT | number:'1.2-2' }} DT</td>
                 <td><app-badge [value]="m.etat"></app-badge></td>
-                @if (canManage()) {
-                  <td class="row-actions">
+                <td>
+                  @if (availabilityResults()[m.id]; as availability) {
+                    <app-badge [value]="availability.disponible ? 'DISPONIBLE' : 'INDISPONIBLE'"></app-badge>
+                    @if (availability.raison) {
+                      <div class="text-muted" style="font-size:12px">{{ availability.raison }}</div>
+                    }
+                  } @else {
+                    <span class="text-muted">-</span>
+                  }
+                  @if (availabilityStart && availabilityEnd) {
+                    <button class="btn btn-sm" (click)="checkMachineAvailability(m)" [disabled]="checkingAvailability() === m.id">
+                      {{ checkingAvailability() === m.id ? 'Verification...' : 'Verifier' }}
+                    </button>
+                  }
+                </td>
+                <td class="row-actions">
+                  @if (canManage()) {
                     @if (m.etat === 'EN_MAINTENANCE') {
                       <button class="btn btn-sm" (click)="setDisponible(m)">Fin maintenance</button>
                     } @else if (m.etat === 'DISPONIBLE') {
@@ -94,8 +117,8 @@ const EMPTY_FORM: MachineForm = {
                     }
                     <button class="btn btn-sm" (click)="openEdit(m)">Modifier</button>
                     <button class="btn btn-sm btn-danger" (click)="remove(m)">Supprimer</button>
-                  </td>
                   }
+                </td>
               </tr>
             }
           </tbody>
@@ -185,6 +208,11 @@ export class MachinesComponent implements OnInit {
   loading = signal(true);
   pageError = signal<string | null>(null);
   success = signal<string | null>(null);
+  availabilityResults = signal<Record<string, MachineDisponibilite>>({});
+  availabilityFilterActive = signal(false);
+  checkingAvailability = signal<string | null>(null);
+  availabilityStart = '';
+  availabilityEnd = '';
   editing = signal<Machine | null>(null);
   error = signal<string | null>(null);
   form: MachineForm = { ...EMPTY_FORM };
@@ -219,6 +247,65 @@ export class MachinesComponent implements OnInit {
       next: () => this.loading.set(false),
       error: (error: unknown) => {
         this.loading.set(false);
+        this.pageError.set(getApiErrorMessage(error));
+      },
+    });
+  }
+
+  searchAvailability(): void {
+    if (!this.availabilityStart || !this.availabilityEnd) {
+      this.pageError.set('Les deux dates sont obligatoires pour verifier la disponibilite.');
+      return;
+    }
+    if (this.availabilityEnd < this.availabilityStart) {
+      this.pageError.set('La date de fin doit etre posterieure ou egale a la date de debut.');
+      return;
+    }
+
+    this.loading.set(true);
+    this.pageError.set(null);
+    this.availabilityResults.set({});
+    this.machineService.loadAvailable(this.availabilityStart, this.availabilityEnd).subscribe({
+      next: () => {
+        this.availabilityFilterActive.set(true);
+        this.loading.set(false);
+      },
+      error: (error: unknown) => {
+        this.loading.set(false);
+        this.pageError.set(getApiErrorMessage(error));
+      },
+    });
+  }
+
+  clearAvailability(): void {
+    this.availabilityFilterActive.set(false);
+    this.availabilityStart = '';
+    this.availabilityEnd = '';
+    this.availabilityResults.set({});
+    this.loading.set(true);
+    this.pageError.set(null);
+    this.machineService.load().subscribe({
+      next: () => this.loading.set(false),
+      error: (error: unknown) => {
+        this.loading.set(false);
+        this.pageError.set(getApiErrorMessage(error));
+      },
+    });
+  }
+
+  checkMachineAvailability(machine: Machine): void {
+    if (!this.availabilityStart || !this.availabilityEnd) {
+      return;
+    }
+    this.pageError.set(null);
+    this.checkingAvailability.set(machine.id);
+    this.machineService.checkAvailability(machine.id, this.availabilityStart, this.availabilityEnd).subscribe({
+      next: (result) => {
+        this.availabilityResults.update((results) => ({ ...results, [machine.id]: result }));
+        this.checkingAvailability.set(null);
+      },
+      error: (error: unknown) => {
+        this.checkingAvailability.set(null);
         this.pageError.set(getApiErrorMessage(error));
       },
     });

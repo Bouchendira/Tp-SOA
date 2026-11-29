@@ -215,9 +215,10 @@ import { getApiErrorMessage } from '../../../core/services/api-error';
     .typing span:nth-child(3) { animation-delay: .3s; }
     @keyframes typing { 0%, 60%, 100% { opacity: .35; transform: translateY(0); } 30% { opacity: 1; transform: translateY(-3px); } }
     .assistant-footer { padding: 8px; border-top: 1px solid var(--border); background: #fff; }
-    .quick-actions { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 8px; }
+    .quick-actions { display: flex; flex-wrap: nowrap; gap: 5px; margin-bottom: 8px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: thin; }
     .quick-action {
       padding: 5px 8px;
+      flex: 0 0 auto;
       border: 1px solid var(--border);
       border-radius: 999px;
       color: var(--ink-soft);

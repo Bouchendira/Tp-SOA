@@ -46,10 +46,39 @@ Available read tools: search_clients, get_client.
 Available write tools: create_client.
 Ask for required customer information before creation and do not invent customer or personal data. No customer-update or customer-delete tool is available; explain this limitation instead of claiming to perform those actions. Follow the write safety policy and verify tool results.`,
   },
+  {
+    id: 'machines',
+    label: 'Machines',
+    prompt: `Focus on machine inventory, identification, and date availability.
+Available read tools: search_machines, get_machine, check_machine_availability, find_free_machines_for_dates.
+Check date ranges and actual tool results. Ask for a machine identifier or date range when needed. This context does not include machine create, update, or delete tools.`,
+  },
+  {
+    id: 'maintenance',
+    label: 'Maintenance',
+    prompt: `Focus on machine maintenance.
+Available read tools: search_machines, get_machine.
+Available write tools: start_machine_maintenance, end_machine_maintenance.
+Inspect the machine and current state before acting. Ask for the machine identity if missing. Follow the write safety policy and verify the tool result; do not claim maintenance changed without confirmation from the tool.`,
+  },
+  {
+    id: 'categories',
+    label: 'Catégories',
+    prompt: `Focus on category lookup and resolving category IDs.
+Available read tool: list_categories.
+This context is read-only: there are no category create, update, or delete MCP tools. Use categories returned by the tool and never invent category IDs.`,
+  },
+  {
+    id: 'audit',
+    label: 'Audit',
+    prompt: `Focus on searching the audit log.
+Available read tool: list_audit_logs.
+Ask for useful filters such as actor, entity, action, or time range. Audit access is restricted to administrator/accountant roles; if access is denied, explain that restriction and do not suggest bypassing it. This context is read-only.`,
+  },
 ];
 
 const MAX_HISTORY_MESSAGES = 8;
-const REQUEST_TIMEOUT_MS = 60_000;
+const REQUEST_TIMEOUT_MS = 180_000;
 
 @Injectable({ providedIn: 'root' })
 export class AssistantChatService {

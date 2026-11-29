@@ -1,4 +1,12 @@
-export type AssistantMode = 'location' | 'vente' | 'stock' | 'client';
+export type AssistantMode =
+  | 'location'
+  | 'vente'
+  | 'stock'
+  | 'client'
+  | 'machines'
+  | 'maintenance'
+  | 'categories'
+  | 'audit';
 
 export interface AssistantModeOption {
   id: AssistantMode;

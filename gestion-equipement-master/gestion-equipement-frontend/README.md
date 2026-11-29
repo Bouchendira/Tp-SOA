@@ -49,6 +49,10 @@ Quick-action modes map to the MCP tools documented in `mcpTools.md`:
 | `+ Vente` | `list_sales`, `get_sale`, `search_articles`, `search_machines`, `search_clients`, `get_client`, `create_sale`, `cancel_sale` |
 | `Stock bas` | `search_articles`, `list_low_stock_articles`, `update_article_stock`, `create_article` |
 | `+ Client` | `search_clients`, `get_client`, `create_client` |
+| `Machines` | `search_machines`, `get_machine`, `check_machine_availability`, `find_free_machines_for_dates` |
+| `Maintenance` | `search_machines`, `get_machine`, `start_machine_maintenance`, `end_machine_maintenance` |
+| `Catégories` | `list_categories` |
+| `Audit` | `list_audit_logs` |
 
 Hidden mode instructions replace one another and are not rendered as chat
 messages. They direct the assistant to use only the mapped capabilities and
@@ -67,17 +71,26 @@ support; a frontend prompt alone is not a security boundary.
 | Login | `POST /api/auth/login` |
 | Dashboard | Reads machines, articles, clients, locations, and sales |
 | Categories | `GET/POST/PUT/DELETE /api/categories` |
-| Machines | `GET/POST/PUT/DELETE /api/machines`, maintenance actions |
-| Quincaillerie | `GET/POST/PUT/DELETE /api/articles-quincaillerie` |
+| Machines | `GET/POST/PUT/DELETE /api/machines`, maintenance actions, date-range availability |
+| Quincaillerie | `GET/POST/PUT/DELETE /api/articles-quincaillerie`, `GET /api/articles-quincaillerie/low-stock` |
 | Clients | `GET/POST/PUT/DELETE /api/clients` |
 | Locations | `GET/POST /api/locations`, return and cancellation actions |
 | Sales | `GET/POST /api/ventes`, cancellation action |
 | Employees | `GET/POST/PUT/DELETE /api/employes` (administrator only) |
+| Audit log | `GET /api/audit-logs` with actor, entity, action, and date-range filters (administrator/accountant only) |
 
 List services load the backend's paged results so existing client-side search
 filters the full result set. API validation errors and operation outcomes are
-shown in the UI. Write controls follow backend role permissions.
+shown in the UI. Write controls follow backend role permissions. The machine
+page supports date-based availability search and per-machine checks. The
+quincaillerie page can filter directly to low-stock articles. The audit page
+is restricted to administrator/accountant accounts and supports all backend
+search filters.
 
-The business API also exposes audit logs, low-stock search, and date-range
-machine availability, but the existing pages do not provide dedicated
-controls for those features.
+The business API has no missing endpoint needed by these added features. Some
+operations are absent from the separate MCP tool mapper (for example category
+writes, machine CRUD, client update/delete, and article deletion); the
+assistant contexts state those limitations rather than inventing tools.
+Reliable write confirmation and structured action cards for chat still
+require corresponding enforcement and response support from the chat server;
+the frontend prompt alone is not a security boundary.

@@ -28,6 +28,16 @@ export interface Machine extends EquipementBase {
   caution?: number;
 }
 
+export interface MachineDisponibilite {
+  machineId: string;
+  machineNom: string;
+  etatActuel: EtatEquipement;
+  dateDebut: string;
+  dateFin: string;
+  disponible: boolean;
+  raison: string;
+}
+
 export interface ArticleQuincaillerie extends EquipementBase {
   quantiteStock: number;
   unite?: string;

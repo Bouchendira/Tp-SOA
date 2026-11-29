@@ -42,7 +42,12 @@ const EMPTY_FORM: ArticleForm = {
 
     <div class="flex-between" style="margin-bottom:14px">
       <app-search-bar [(value)]="search" placeholder="Rechercher par nom, code-barre..."></app-search-bar>
-      <span class="text-muted" style="font-size:12.5px">{{ filtered().length }} resultat(s)</span>
+      <div class="flex gap-8" style="align-items:center">
+        <button class="btn btn-sm" [class.btn-primary]="lowStockOnly()" [attr.aria-pressed]="lowStockOnly()" (click)="toggleLowStock()">
+          {{ lowStockOnly() ? 'Stock bas actif' : 'Stock bas' }}
+        </button>
+        <span class="text-muted" style="font-size:12.5px">{{ filtered().length }} resultat(s)</span>
+      </div>
     </div>
 
     <div class="table-wrap">
@@ -163,6 +168,7 @@ export class ArticlesComponent implements OnInit {
   loading = signal(true);
   pageError = signal<string | null>(null);
   success = signal<string | null>(null);
+  lowStockOnly = signal(false);
   editing = signal<ArticleQuincaillerie | null>(null);
   error = signal<string | null>(null);
   form: ArticleForm = { ...EMPTY_FORM };
@@ -193,6 +199,25 @@ export class ArticlesComponent implements OnInit {
     this.articleService.data$.subscribe((data) => this.articles.set(data));
     this.categorieService.data$.subscribe((data) => this.categories.set(data));
     forkJoin([this.articleService.load(), this.categorieService.load()]).subscribe({
+      next: () => this.loading.set(false),
+      error: (error: unknown) => {
+        this.loading.set(false);
+        this.pageError.set(getApiErrorMessage(error));
+      },
+    });
+  }
+
+  toggleLowStock(): void {
+    this.lowStockOnly.update((active) => !active);
+    this.search = '';
+    this.refreshArticleList();
+  }
+
+  private refreshArticleList(): void {
+    this.loading.set(true);
+    this.pageError.set(null);
+    const request = this.lowStockOnly() ? this.articleService.loadLowStock() : this.articleService.load();
+    request.subscribe({
       next: () => this.loading.set(false),
       error: (error: unknown) => {
         this.loading.set(false);
@@ -244,6 +269,7 @@ export class ArticlesComponent implements OnInit {
         next: () => {
           this.success.set('Article mis a jour.');
           this.closeModal();
+          this.refreshArticleList();
         },
         error: (error: unknown) => this.error.set(getApiErrorMessage(error)),
       });
@@ -252,6 +278,7 @@ export class ArticlesComponent implements OnInit {
         next: () => {
           this.success.set('Article cree.');
           this.closeModal();
+          this.refreshArticleList();
         },
         error: (error: unknown) => this.error.set(getApiErrorMessage(error)),
       });
@@ -261,7 +288,10 @@ export class ArticlesComponent implements OnInit {
   remove(a: ArticleQuincaillerie): void {
     if (confirm(`Supprimer l'article "${a.nom}" ?`)) {
       this.articleService.deleteArticle(a.id).subscribe({
-        next: () => this.success.set('Article supprime.'),
+        next: () => {
+          this.success.set('Article supprime.');
+          this.refreshArticleList();
+        },
         error: (error: unknown) => this.pageError.set(getApiErrorMessage(error)),
       });
     }

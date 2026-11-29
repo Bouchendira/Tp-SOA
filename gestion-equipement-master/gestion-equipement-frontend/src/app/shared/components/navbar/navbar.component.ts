@@ -28,9 +28,14 @@ import { RoleEmploye } from '../../../core/models/employe.model';
         <a routerLink="/locations" routerLinkActive="active" class="nav-link">Locations</a>
         <a routerLink="/ventes" routerLinkActive="active" class="nav-link">Ventes</a>
         <a routerLink="/clients" routerLinkActive="active" class="nav-link">Clients</a>
-        @if (isAdmin()) {
+        @if (isAdmin() || canViewAudit()) {
           <div class="nav-group">Administration</div>
-          <a routerLink="/employes" routerLinkActive="active" class="nav-link">Employes</a>
+          @if (isAdmin()) {
+            <a routerLink="/employes" routerLinkActive="active" class="nav-link">Employes</a>
+          }
+          @if (canViewAudit()) {
+            <a routerLink="/audit-logs" routerLinkActive="active" class="nav-link">Journal d'audit</a>
+          }
         }
       </nav>
 
@@ -130,6 +135,10 @@ export class NavbarComponent {
 
   isAdmin(): boolean {
     return this.auth.hasRole(RoleEmploye.ADMINISTRATEUR);
+  }
+
+  canViewAudit(): boolean {
+    return this.auth.hasRole(RoleEmploye.ADMINISTRATEUR, RoleEmploye.COMPTABLE);
   }
 
   initials(): string {
