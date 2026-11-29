@@ -19,6 +19,8 @@ public class LocationResponseDTO {
     private Double caution;
     private Double penaliteRetard;
     private Double fraisTransport;
+    private Double montantLocationHT;
+    private Double montantTotalTTC;
     private ModeLivraison modeLivraison;
     private UUID clientId;
     private String clientNom;

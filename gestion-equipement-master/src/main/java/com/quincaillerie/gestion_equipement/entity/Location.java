@@ -40,6 +40,12 @@ public class Location {
     @Column(name = "frais_transport")
     private Double fraisTransport;
 
+    @Column(name = "montant_location_ht")
+    private Double montantLocationHT;
+
+    @Column(name = "montant_total_ttc")
+    private Double montantTotalTTC;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "mode_livraison")
     private ModeLivraison modeLivraison;

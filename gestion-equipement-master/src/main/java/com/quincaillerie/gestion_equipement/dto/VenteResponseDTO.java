@@ -1,6 +1,7 @@
 package com.quincaillerie.gestion_equipement.dto;
 
 import com.quincaillerie.gestion_equipement.enums.ModePaiement;
+import com.quincaillerie.gestion_equipement.enums.StatutVente;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 
@@ -13,6 +14,7 @@ import java.util.UUID;
 public class VenteResponseDTO {
     private UUID id;
     private LocalDate date;
+    private StatutVente statut;
     private UUID clientId;
     private String clientNom;
     private UUID employeId;

@@ -4,5 +4,6 @@ public enum RoleEmploye {
     ADMINISTRATEUR,
     MAGASINIER,
     AGENT,
-    COMPTABLE
+    COMPTABLE,
+    LECTURE_SEULE
 }

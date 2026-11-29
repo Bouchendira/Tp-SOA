@@ -3,10 +3,13 @@ package com.quincaillerie.gestion_equipement.exception;
 import com.quincaillerie.gestion_equipement.dto.ErrorResponseDTO;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.validation.FieldError;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -16,14 +19,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(ResourceNotFoundException.class)
     public ResponseEntity<ErrorResponseDTO> handleNotFound(ResourceNotFoundException ex) {
-        ErrorResponseDTO error = new ErrorResponseDTO(
-                LocalDateTime.now(),
-                HttpStatus.NOT_FOUND.value(),
-                "Not Found",
-                ex.getMessage(),
-                null
-        );
-        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(error);
+        return buildError(HttpStatus.NOT_FOUND, "Not Found", ex.getMessage(), null);
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
@@ -33,70 +29,61 @@ public class GlobalExceptionHandler {
                 .map(fieldError -> fieldError.getField() + ": " + fieldError.getDefaultMessage())
                 .toList();
 
-        ErrorResponseDTO error = new ErrorResponseDTO(
-                LocalDateTime.now(),
-                HttpStatus.BAD_REQUEST.value(),
-                "Validation Failed",
-                "Un ou plusieurs champs sont invalides",
-                details
-        );
-        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(error);
+        return buildError(HttpStatus.BAD_REQUEST, "Validation Failed",
+                "Un ou plusieurs champs sont invalides", details);
     }
+
     @ExceptionHandler(org.springframework.dao.DataIntegrityViolationException.class)
     public ResponseEntity<ErrorResponseDTO> handleDataIntegrityViolation(
             org.springframework.dao.DataIntegrityViolationException ex) {
-        ErrorResponseDTO error = new ErrorResponseDTO(
-                LocalDateTime.now(),
-                HttpStatus.CONFLICT.value(),
-                "Conflict",
+        return buildError(HttpStatus.CONFLICT, "Conflict",
                 "Cette operation viole une contrainte d'unicite (valeur deja utilisee, ex: code-barre ou numero de serie)",
-                null
-        );
-        return ResponseEntity.status(HttpStatus.CONFLICT).body(error);
+                null);
+    }
+
+    @ExceptionHandler(ConflictException.class)
+    public ResponseEntity<ErrorResponseDTO> handleConflict(ConflictException ex) {
+        return buildError(HttpStatus.CONFLICT, "Conflict", ex.getMessage(), null);
+    }
+
+    @ExceptionHandler({
+            InvalidClientDataException.class,
+            VenteInvalideException.class,
+            BusinessRuleException.class,
+            IllegalArgumentException.class,
+            HttpMessageNotReadableException.class,
+            MethodArgumentTypeMismatchException.class
+    })
+    public ResponseEntity<ErrorResponseDTO> handleBadRequest(Exception ex) {
+        return buildError(HttpStatus.BAD_REQUEST, "Bad Request", ex.getMessage(), null);
+    }
+
+    @ExceptionHandler(MachineIndisponibleException.class)
+    public ResponseEntity<ErrorResponseDTO> handleMachineIndisponible(MachineIndisponibleException ex) {
+        return buildError(HttpStatus.CONFLICT, "Conflict", ex.getMessage(), null);
+    }
+
+    @ExceptionHandler({BadCredentialsException.class, AuthenticationException.class})
+    public ResponseEntity<ErrorResponseDTO> handleAuthentication(AuthenticationException ex) {
+        return buildError(HttpStatus.UNAUTHORIZED, "Unauthorized",
+                "Email ou mot de passe incorrect", null);
     }
 
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ErrorResponseDTO> handleGeneric(Exception ex) {
-        ErrorResponseDTO error = new ErrorResponseDTO(
-                LocalDateTime.now(),
-                HttpStatus.INTERNAL_SERVER_ERROR.value(),
-                "Internal Server Error",
-                "Une erreur inattendue est survenue",
-                null
-        );
-        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(error);
+        return buildError(HttpStatus.INTERNAL_SERVER_ERROR, "Internal Server Error",
+                "Une erreur inattendue est survenue", null);
     }
-    @ExceptionHandler(InvalidClientDataException.class)
-    public ResponseEntity<ErrorResponseDTO> handleInvalidClientData(InvalidClientDataException ex) {
-        ErrorResponseDTO error = new ErrorResponseDTO(
+
+    private ResponseEntity<ErrorResponseDTO> buildError(
+            HttpStatus status, String error, String message, List<String> details) {
+        ErrorResponseDTO body = new ErrorResponseDTO(
                 LocalDateTime.now(),
-                HttpStatus.BAD_REQUEST.value(),
-                "Bad Request",
-                ex.getMessage(),
-                null
+                status.value(),
+                error,
+                message,
+                details
         );
-        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(error);
-    }
-    @ExceptionHandler(MachineIndisponibleException.class)
-    public ResponseEntity<ErrorResponseDTO> handleMachineIndisponible(MachineIndisponibleException ex) {
-        ErrorResponseDTO error = new ErrorResponseDTO(
-                LocalDateTime.now(),
-                HttpStatus.CONFLICT.value(),
-                "Conflict",
-                ex.getMessage(),
-                null
-        );
-        return ResponseEntity.status(HttpStatus.CONFLICT).body(error);
-    }
-    @ExceptionHandler(VenteInvalideException.class)
-    public ResponseEntity<ErrorResponseDTO> handleVenteInvalide(VenteInvalideException ex) {
-        ErrorResponseDTO error = new ErrorResponseDTO(
-                LocalDateTime.now(),
-                HttpStatus.BAD_REQUEST.value(),
-                "Bad Request",
-                ex.getMessage(),
-                null
-        );
-        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(error);
+        return ResponseEntity.status(status).body(body);
     }
 }

@@ -1,6 +1,7 @@
 package com.quincaillerie.gestion_equipement.entity;
 
 import com.quincaillerie.gestion_equipement.enums.ModePaiement;
+import com.quincaillerie.gestion_equipement.enums.StatutVente;
 import jakarta.persistence.*;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -26,6 +27,9 @@ public class Vente {
     @Enumerated(EnumType.STRING)
     @Column(name = "mode_paiement", nullable = false)
     private ModePaiement modePaiement;
+
+    @Enumerated(EnumType.STRING)
+    private StatutVente statut = StatutVente.VALIDEE;
 
     @Column(name = "frais_transport")
     private Double fraisTransport;
