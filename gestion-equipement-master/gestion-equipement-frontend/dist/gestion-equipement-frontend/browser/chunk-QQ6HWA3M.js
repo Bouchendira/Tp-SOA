@@ -1,0 +1,1 @@
+import{a as c}from"./chunk-KD5PJE3Z.js";import{Fb as o,O as r,T as i}from"./chunk-VEAYE2BY.js";var f=(()=>{class t extends c{constructor(e){super(e,"/api/categories")}createCategorie(e){return this.create(e)}static \u0275fac=function(a){return new(a||t)(i(o))};static \u0275prov=r({token:t,factory:t.\u0275fac,providedIn:"root"})}return t})();export{f as a};

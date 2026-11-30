@@ -1,0 +1,34 @@
+[
+  {
+    "id": "cli-1",
+    "nom": "Fournitures BTP Exemple",
+    "typeClient": "ENTREPRISE",
+    "matriculeFiscal": "1234567A",
+    "telephone": "71123456",
+    "email": "contact@fournituresbtpexemple.tn"
+  },
+  {
+    "id": "cli-2",
+    "nom": "Materiaux du Sud SARL",
+    "typeClient": "ENTREPRISE",
+    "matriculeFiscal": "7654321M",
+    "telephone": "73456789",
+    "email": "contact@materiauxdusud.tn"
+  },
+  {
+    "id": "cli-3",
+    "nom": "Jaziri Equipements",
+    "typeClient": "ENTREPRISE",
+    "matriculeFiscal": "1122334B",
+    "telephone": "22334455",
+    "email": "contact@jaziri-equipements.tn"
+  },
+  {
+    "id": "cli-4",
+    "nom": "Mabrouk Location",
+    "typeClient": "ENTREPRISE",
+    "matriculeFiscal": "2233445C",
+    "telephone": "98112233",
+    "email": "contact@mabrouk-location.tn"
+  }
+]
