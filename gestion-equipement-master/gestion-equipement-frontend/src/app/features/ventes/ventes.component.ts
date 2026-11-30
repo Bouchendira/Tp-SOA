@@ -23,35 +23,35 @@ interface DraftLigne extends CreateVenteLigneInput {}
   template: `
     <header class="page-header">
       <div>
-        <span class="eyebrow">Activite</span>
-        <h1>Ventes</h1>
+        <span class="eyebrow">Approvisionnement</span>
+        <h1>Suivi des achats</h1>
       </div>
       @if (canManage()) {
-        <button class="btn btn-primary" (click)="openCreate()">+ Nouvelle vente</button>
+        <button class="btn btn-primary" (click)="openCreate()">+ Nouvel achat</button>
       }
     </header>
 
     @if (success()) { <p class="text-muted" role="status">{{ success() }}</p> }
 
     <div class="flex-between" style="margin-bottom:14px">
-      <app-search-bar [(value)]="search" placeholder="Rechercher par client..."></app-search-bar>
+      <app-search-bar [(value)]="search" placeholder="Rechercher par fournisseur..."></app-search-bar>
       <span class="text-muted" style="font-size:12.5px">{{ filtered().length }} resultat(s)</span>
     </div>
 
     <div class="table-wrap">
       @if (loading()) {
-        <p class="text-muted" style="padding:20px">Chargement des ventes...</p>
+        <p class="text-muted" style="padding:20px">Chargement des achats...</p>
       } @else if (pageError()) {
         <p class="hint" role="alert" style="padding:20px">{{ pageError() }}</p>
       } @else if (filtered().length === 0) {
         <div class="empty-state">
-          <h3>Aucune vente</h3>
-          <p>Essayez un autre terme de recherche ou creez-en une nouvelle.</p>
+          <h3>Aucun achat</h3>
+          <p>Essayez un autre terme de recherche ou creez-en un nouveau.</p>
         </div>
       } @else {
         <table>
           <thead>
-            <tr><th>Date</th><th>Client</th><th>Lignes</th><th>Mode paiement</th><th>Total TTC</th><th>Statut</th><th></th></tr>
+            <tr><th>Date</th><th>Fournisseur</th><th>Lignes</th><th>Mode paiement</th><th>Total TTC</th><th>Statut</th><th></th></tr>
           </thead>
           <tbody>
             @for (v of filtered(); track v.id) {
@@ -80,13 +80,13 @@ interface DraftLigne extends CreateVenteLigneInput {}
       <div class="modal-backdrop" (click)="closeModal()">
         <div class="modal" (click)="$event.stopPropagation()" style="max-width:680px">
           <div class="modal-header">
-            <h3 class="mt-0">Nouvelle vente</h3>
+            <h3 class="mt-0">Nouvel achat</h3>
             <button class="modal-close" (click)="closeModal()">&times;</button>
           </div>
           <div class="modal-body">
             <div class="form-grid">
               <div class="field">
-                <label>Client</label>
+                <label>Fournisseur</label>
                 <select [(ngModel)]="clientId" name="clientId">
                   <option value="" disabled>Choisir...</option>
                   @for (c of clients(); track c.id) {
@@ -109,10 +109,10 @@ interface DraftLigne extends CreateVenteLigneInput {}
               </div>
             </div>
 
-            <h3>Articles</h3>
+            <h3>Articles de l'achat</h3>
             <div class="field">
               <select #picker (change)="addLigne(picker.value); picker.value = ''">
-                <option value="" disabled selected>Ajouter un article/machine...</option>
+                <option value="" disabled selected>Ajouter un article ou equipement...</option>
                 @for (eq of equipementsVendables(); track eq.id) {
                   <option [value]="eq.id">{{ eq.nom }} - {{ eq.prixVenteHT }} DT HT</option>
                 }
@@ -150,7 +150,7 @@ interface DraftLigne extends CreateVenteLigneInput {}
             @if (error()) { <p class="hint">{{ error() }}</p> }
             <div class="form-actions">
               <button class="btn" (click)="closeModal()">Annuler</button>
-              <button class="btn btn-primary" (click)="save()">Enregistrer la vente</button>
+              <button class="btn btn-primary" (click)="save()">Enregistrer l'achat</button>
             </div>
           </div>
         </div>
@@ -159,7 +159,7 @@ interface DraftLigne extends CreateVenteLigneInput {}
   `,
   styles: [`
     .totals {
-      background: #f7f8f9;
+      background: #f4f8fa;
       border-radius: var(--radius);
       padding: 12px 14px;
       display: flex;

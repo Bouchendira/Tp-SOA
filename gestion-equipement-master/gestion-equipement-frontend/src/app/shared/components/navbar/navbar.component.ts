@@ -22,12 +22,13 @@ import { RoleEmploye } from '../../../core/models/employe.model';
         <a routerLink="/dashboard" routerLinkActive="active" class="nav-link">Tableau de bord</a>
         <div class="nav-group">Inventaire</div>
         <a routerLink="/categories" routerLinkActive="active" class="nav-link">Categories</a>
-        <a routerLink="/machines" routerLinkActive="active" class="nav-link">Machines</a>
-        <a routerLink="/articles" routerLinkActive="active" class="nav-link">Quincaillerie</a>
-        <div class="nav-group">Activite</div>
-        <a routerLink="/locations" routerLinkActive="active" class="nav-link">Locations</a>
-        <a routerLink="/ventes" routerLinkActive="active" class="nav-link">Ventes</a>
-        <a routerLink="/clients" routerLinkActive="active" class="nav-link">Clients</a>
+        <a routerLink="/machines" routerLinkActive="active" class="nav-link">Materiel informatique</a>
+        <a routerLink="/articles" routerLinkActive="active" class="nav-link">Fournitures et accessoires</a>
+        <div class="nav-group">Achats et comptabilite</div>
+        <a routerLink="/ventes" routerLinkActive="active" class="nav-link">Suivi des achats</a>
+        <a routerLink="/clients" routerLinkActive="active" class="nav-link">Fournisseurs</a>
+        <div class="nav-group">Gestion du stock</div>
+        <a routerLink="/locations" routerLinkActive="active" class="nav-link">Locations fournisseurs</a>
         @if (isAdmin() || canViewAudit()) {
           <div class="nav-group">Administration</div>
           @if (isAdmin()) {
@@ -56,7 +57,7 @@ import { RoleEmploye } from '../../../core/models/employe.model';
       position: fixed;
       top: 0; left: 0; bottom: 0;
       width: var(--sidebar-w);
-      background: var(--ink);
+      background: var(--sidebar);
       color: #fff;
       display: flex;
       flex-direction: column;
@@ -128,6 +129,30 @@ import { RoleEmploye } from '../../../core/models/employe.model';
       color: rgba(255,255,255,0.85);
     }
     .logout-btn:hover { background: rgba(255,255,255,0.08); }
+    @media (max-width: 760px) {
+      .sidebar {
+        right: 0;
+        bottom: auto;
+        width: auto;
+        height: 108px;
+        padding: 8px 10px;
+      }
+      .brand { padding: 0 6px 6px; margin: 0; border: 0; }
+      .brand-mark { width: 30px; height: 30px; }
+      nav { flex-direction: row; align-items: center; overflow-x: auto; padding: 0; }
+      .nav-group { display: none; }
+      .nav-link { flex: 0 0 auto; padding: 8px; font-size: 12px; }
+      .sidebar-footer {
+        position: absolute;
+        top: 8px;
+        right: 10px;
+        margin: 0;
+        padding: 0;
+        border: 0;
+      }
+      .user-chip { display: none; }
+      .logout-btn { width: auto; }
+    }
   `]
 })
 export class NavbarComponent {

@@ -49,8 +49,8 @@ import { getApiErrorMessage } from '../../core/services/api-error';
     .login-screen {
       min-height: 100vh;
       display: flex; align-items: center; justify-content: center;
-      background: var(--ink);
-      background-image: linear-gradient(160deg, var(--ink) 0%, #2a323b 100%);
+      background: var(--bg);
+      background-image: linear-gradient(145deg, #f3f8fb 0%, #e8f2f8 100%);
       padding: 20px;
     }
     .login-card {

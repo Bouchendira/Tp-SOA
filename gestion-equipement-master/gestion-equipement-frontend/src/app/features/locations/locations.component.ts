@@ -31,35 +31,35 @@ const EMPTY_FORM: LocationForm = {
   template: `
     <header class="page-header">
       <div>
-        <span class="eyebrow">Activite</span>
-        <h1>Locations</h1>
+        <span class="eyebrow">Gestion du stock</span>
+        <h1>Locations fournisseurs</h1>
       </div>
       @if (canManage()) {
-        <button class="btn btn-primary" (click)="openCreate()">+ Nouvelle location</button>
+        <button class="btn btn-primary" (click)="openCreate()">+ Nouvelle location fournisseur</button>
       }
     </header>
 
     @if (success()) { <p class="text-muted" role="status">{{ success() }}</p> }
 
     <div class="flex-between" style="margin-bottom:14px">
-      <app-search-bar [(value)]="search" placeholder="Rechercher par client, machine..."></app-search-bar>
+      <app-search-bar [(value)]="search" placeholder="Rechercher par fournisseur, materiel informatique..."></app-search-bar>
       <span class="text-muted" style="font-size:12.5px">{{ filtered().length }} resultat(s)</span>
     </div>
 
     <div class="table-wrap">
       @if (loading()) {
-        <p class="text-muted" style="padding:20px">Chargement des locations...</p>
+        <p class="text-muted" style="padding:20px">Chargement des locations fournisseurs...</p>
       } @else if (pageError()) {
         <p class="hint" role="alert" style="padding:20px">{{ pageError() }}</p>
       } @else if (filtered().length === 0) {
         <div class="empty-state">
-          <h3>Aucune location</h3>
+          <h3>Aucune location fournisseur</h3>
           <p>Essayez un autre terme de recherche ou creez-en une nouvelle.</p>
         </div>
       } @else {
         <table>
           <thead>
-            <tr><th>Client</th><th>Machine</th><th>Debut</th><th>Fin prevue</th><th>Retour</th><th>Statut</th><th></th></tr>
+            <tr><th>Fournisseur</th><th>Materiel informatique</th><th>Debut</th><th>Fin prevue</th><th>Retour</th><th>Statut</th><th></th></tr>
           </thead>
           <tbody>
             @for (loc of filtered(); track loc.id) {
@@ -89,13 +89,13 @@ const EMPTY_FORM: LocationForm = {
       <div class="modal-backdrop" (click)="closeModal()">
         <div class="modal" (click)="$event.stopPropagation()" style="max-width:600px">
           <div class="modal-header">
-            <h3 class="mt-0">Nouvelle location</h3>
+            <h3 class="mt-0">Nouvelle location fournisseur</h3>
             <button class="modal-close" (click)="closeModal()">&times;</button>
           </div>
           <div class="modal-body">
             <div class="form-grid">
               <div class="field">
-                <label>Client</label>
+                <label>Fournisseur</label>
                 <select [(ngModel)]="form.clientId" name="clientId">
                   <option value="" disabled>Choisir...</option>
                   @for (c of clients(); track c.id) {
@@ -104,7 +104,7 @@ const EMPTY_FORM: LocationForm = {
                 </select>
               </div>
               <div class="field">
-                <label>Machine (disponibles uniquement)</label>
+                <label>Materiel informatique (disponible uniquement)</label>
                 <select [(ngModel)]="form.machineId" name="machineId">
                   <option value="" disabled>Choisir...</option>
                   @for (m of machinesDisponibles(); track m.id) {
@@ -112,7 +112,7 @@ const EMPTY_FORM: LocationForm = {
                   }
                 </select>
                 @if (machinesDisponibles().length === 0) {
-                  <span class="hint">Aucune machine disponible actuellement</span>
+                  <span class="hint">Aucun equipement disponible actuellement</span>
                 }
               </div>
               <div class="field">
@@ -142,7 +142,7 @@ const EMPTY_FORM: LocationForm = {
             @if (error()) { <p class="hint">{{ error() }}</p> }
             <div class="form-actions">
               <button class="btn" (click)="closeModal()">Annuler</button>
-              <button class="btn btn-primary" (click)="save()">Creer la location</button>
+              <button class="btn btn-primary" (click)="save()">Creer la location fournisseur</button>
             </div>
           </div>
         </div>
@@ -210,7 +210,7 @@ export class LocationsComponent implements OnInit {
 
   save(): void {
     if (!this.form.clientId || !this.form.machineId || !this.form.dateDebut || !this.form.dateFinPrevue) {
-      this.error.set('Client, machine et dates sont obligatoires');
+      this.error.set('Fournisseur, equipement et dates sont obligatoires');
       return;
     }
     this.error.set(null);
@@ -226,7 +226,7 @@ export class LocationsComponent implements OnInit {
       })
       .subscribe({
         next: () => {
-          this.success.set('Location creee.');
+          this.success.set('Location fournisseur creee.');
           this.closeModal();
         },
         error: (error: unknown) => this.error.set(getApiErrorMessage(error)),
@@ -234,9 +234,9 @@ export class LocationsComponent implements OnInit {
   }
 
   retour(loc: Location): void {
-    if (confirm(`Marquer la location de "${loc.machineNom}" comme retournee aujourd'hui ?`)) {
+    if (confirm(`Marquer la location fournisseur de "${loc.machineNom}" comme retournee aujourd'hui ?`)) {
       this.locationService.terminerLocation(loc.id).subscribe({
-        next: () => this.success.set('Retour de la location enregistre.'),
+        next: () => this.success.set('Retour de la location fournisseur enregistre.'),
         error: (error: unknown) => this.pageError.set(getApiErrorMessage(error)),
       });
     }

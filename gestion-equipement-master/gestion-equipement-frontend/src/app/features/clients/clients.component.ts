@@ -24,11 +24,11 @@ const EMPTY_FORM: ClientForm = {
   template: `
     <header class="page-header">
       <div>
-        <span class="eyebrow">Activite</span>
-        <h1>Clients</h1>
+        <span class="eyebrow">Approvisionnement</span>
+        <h1>Fournisseurs</h1>
       </div>
       @if (canManage()) {
-        <button class="btn btn-primary" (click)="openCreate()">+ Nouveau client</button>
+        <button class="btn btn-primary" (click)="openCreate()">+ Nouveau fournisseur</button>
       }
     </header>
 
@@ -41,12 +41,12 @@ const EMPTY_FORM: ClientForm = {
 
     <div class="table-wrap">
       @if (loading()) {
-        <p class="text-muted" style="padding:20px">Chargement des clients...</p>
+        <p class="text-muted" style="padding:20px">Chargement des fournisseurs...</p>
       } @else if (pageError()) {
         <p class="hint" role="alert" style="padding:20px">{{ pageError() }}</p>
       } @else if (filtered().length === 0) {
         <div class="empty-state">
-          <h3>Aucun client</h3>
+          <h3>Aucun fournisseur</h3>
           <p>Essayez un autre terme de recherche ou ajoutez-en un nouveau.</p>
         </div>
       } @else {
@@ -81,12 +81,12 @@ const EMPTY_FORM: ClientForm = {
       <div class="modal-backdrop" (click)="closeModal()">
         <div class="modal" (click)="$event.stopPropagation()">
           <div class="modal-header">
-            <h3 class="mt-0">{{ editing() ? 'Modifier le client' : 'Nouveau client' }}</h3>
+            <h3 class="mt-0">{{ editing() ? 'Modifier le fournisseur' : 'Nouveau fournisseur' }}</h3>
             <button class="modal-close" (click)="closeModal()">&times;</button>
           </div>
           <div class="modal-body">
             <div class="field">
-              <label>Type de client</label>
+              <label>Type de fournisseur</label>
               <select [(ngModel)]="form.typeClient" name="typeClient">
                 <option [value]="'PARTICULIER'">Particulier</option>
                 <option [value]="'ENTREPRISE'">Entreprise</option>
@@ -201,7 +201,7 @@ export class ClientsComponent implements OnInit {
 
     action.subscribe({
       next: () => {
-        this.success.set(editing ? 'Client mis a jour.' : 'Client cree.');
+        this.success.set(editing ? 'Fournisseur mis a jour.' : 'Fournisseur cree.');
         this.closeModal();
       },
       error: (error: unknown) => this.error.set(getApiErrorMessage(error)),
@@ -209,9 +209,9 @@ export class ClientsComponent implements OnInit {
   }
 
   remove(c: Client): void {
-    if (confirm(`Supprimer le client "${c.nom}" ?`)) {
+    if (confirm(`Supprimer le fournisseur "${c.nom}" ?`)) {
       this.clientService.deleteClient(c.id).subscribe({
-        next: () => this.success.set('Client supprime.'),
+        next: () => this.success.set('Fournisseur supprime.'),
         error: (error: unknown) => this.pageError.set(getApiErrorMessage(error)),
       });
     }

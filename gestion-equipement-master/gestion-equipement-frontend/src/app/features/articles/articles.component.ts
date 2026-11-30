@@ -31,10 +31,10 @@ const EMPTY_FORM: ArticleForm = {
     <header class="page-header">
       <div>
         <span class="eyebrow">Inventaire</span>
-        <h1>Quincaillerie</h1>
+        <h1>Fournitures et accessoires</h1>
       </div>
       @if (canManage()) {
-        <button class="btn btn-primary" (click)="openCreate()">+ Nouvel article</button>
+        <button class="btn btn-primary" (click)="openCreate()">+ Nouvelle fourniture</button>
       }
     </header>
 
@@ -52,12 +52,12 @@ const EMPTY_FORM: ArticleForm = {
 
     <div class="table-wrap">
       @if (loading()) {
-        <p class="text-muted" style="padding:20px">Chargement des articles...</p>
+        <p class="text-muted" style="padding:20px">Chargement des fournitures...</p>
       } @else if (pageError()) {
         <p class="hint" role="alert" style="padding:20px">{{ pageError() }}</p>
       } @else if (filtered().length === 0) {
         <div class="empty-state">
-          <h3>Aucun article</h3>
+          <h3>Aucune fourniture</h3>
           <p>Essayez un autre terme de recherche ou ajoutez-en un nouveau.</p>
         </div>
       } @else {
@@ -98,7 +98,7 @@ const EMPTY_FORM: ArticleForm = {
       <div class="modal-backdrop" (click)="closeModal()">
         <div class="modal" (click)="$event.stopPropagation()" style="max-width:600px">
           <div class="modal-header">
-            <h3 class="mt-0">{{ editing() ? "Modifier l'article" : 'Nouvel article' }}</h3>
+            <h3 class="mt-0">{{ editing() ? 'Modifier la fourniture' : 'Nouvelle fourniture' }}</h3>
             <button class="modal-close" (click)="closeModal()">&times;</button>
           </div>
           <div class="modal-body">

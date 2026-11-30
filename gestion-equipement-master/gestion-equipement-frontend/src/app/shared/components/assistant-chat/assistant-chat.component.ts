@@ -27,7 +27,7 @@ import { getApiErrorMessage } from '../../../core/services/api-error';
                 <span class="connection-dot"></span>{{ connectionLabel() }}
               </span>
             </div>
-            <span class="assistant-subtitle">Inventaire, locations, ventes &amp; clients</span>
+            <span class="assistant-subtitle">Inventaire, locations fournisseurs, achats &amp; fournisseurs</span>
           </div>
           <button class="header-button" type="button" aria-label="Effacer la conversation" title="Effacer la conversation" [disabled]="isLoading()" (click)="resetConversation()">↻</button>
           <button class="header-button close-button" type="button" aria-label="Fermer l'assistant" (click)="isOpen.set(false)">×</button>
@@ -36,7 +36,7 @@ import { getApiErrorMessage } from '../../../core/services/api-error';
         <div class="conversation" #conversation aria-live="polite">
           @if (activeMode(); as mode) {
             <div class="mode-indicator">
-              <span>Contexte actif : {{ modeLabel(mode) }}</span>
+              <span>Aide sur : {{ modeLabel(mode) }}</span>
               <button type="button" aria-label="Quitter le contexte" title="Quitter le contexte" (click)="clearMode()">×</button>
             </div>
           }
@@ -78,7 +78,7 @@ import { getApiErrorMessage } from '../../../core/services/api-error';
                 [disabled]="isLoading()"
                 type="button"
                 (click)="selectMode(mode.id)"
-              >{{ mode.label }}</button>
+              >{{ modeLabel(mode.id) }}</button>
             }
           </div>
           <div class="composer">
@@ -174,7 +174,7 @@ import { getApiErrorMessage } from '../../../core/services/api-error';
       gap: 10px;
       overflow-y: auto;
       padding: 14px 12px;
-      background: linear-gradient(160deg, #fff 0%, #f7f5fb 100%);
+      background: linear-gradient(160deg, #fff 0%, #f2f7fa 100%);
       overscroll-behavior: contain;
     }
     .welcome { display: flex; flex: 1; align-items: center; justify-content: center; flex-direction: column; gap: 10px; color: var(--muted); text-align: center; }
@@ -189,7 +189,7 @@ import { getApiErrorMessage } from '../../../core/services/api-error';
       border: 1px solid var(--accent-soft);
       border-radius: 999px;
       color: var(--ink-soft);
-      background: #fff9f3;
+      background: #f2f8f5;
       font-size: 10px;
     }
     .mode-indicator button { border: 0; color: var(--muted); background: transparent; cursor: pointer; font-size: 15px; line-height: 1; }
@@ -222,7 +222,7 @@ import { getApiErrorMessage } from '../../../core/services/api-error';
       border: 1px solid var(--border);
       border-radius: 999px;
       color: var(--ink-soft);
-      background: #f5f3fa;
+      background: #f3f7fa;
       cursor: pointer;
       font-size: 10px;
       transition: background .12s, border-color .12s;
@@ -239,7 +239,7 @@ import { getApiErrorMessage } from '../../../core/services/api-error';
       border: 1px solid var(--border);
       border-radius: 6px;
       color: var(--ink);
-      background: #faf9fc;
+      background: #f8fbfc;
       font-size: 11px;
       line-height: 1.35;
     }
@@ -253,7 +253,7 @@ import { getApiErrorMessage } from '../../../core/services/api-error';
       border: 0;
       border-radius: 6px;
       color: #fff;
-      background: #ad4b2d;
+      background: var(--accent);
       cursor: pointer;
       font-size: 16px;
     }
@@ -330,7 +330,17 @@ export class AssistantChatComponent implements AfterViewChecked {
   }
 
   modeLabel(mode: AssistantMode): string {
-    return this.modes.find((option) => option.id === mode)?.label ?? '';
+    const labels: Record<AssistantMode, string> = {
+      location: '+ Location fournisseur',
+      vente: '+ Achat',
+      stock: 'Stock bas',
+      client: '+ Fournisseur',
+      machines: 'Materiel informatique',
+      maintenance: 'Maintenance',
+      categories: 'Categories',
+      audit: 'Audit',
+    };
+    return labels[mode];
   }
 
   selectMode(mode: AssistantMode): void {

@@ -32,34 +32,34 @@ import { getApiErrorMessage } from '../../core/services/api-error';
       <div class="stat-grid">
         <div class="stat-card">
           <span class="stat-value">{{ machinesDisponibles() }}</span>
-          <span class="stat-label">Machines disponibles</span>
+          <span class="stat-label">Equipements informatiques disponibles</span>
         </div>
         <div class="stat-card">
           <span class="stat-value">{{ locationsEnCours() }}</span>
-          <span class="stat-label">Locations en cours</span>
+          <span class="stat-label">Locations fournisseurs en cours</span>
         </div>
         <div class="stat-card">
           <span class="stat-value">{{ articlesRuptureStock() }}</span>
-          <span class="stat-label">Articles en rupture</span>
+          <span class="stat-label">Fournitures en rupture</span>
         </div>
         <div class="stat-card">
           <span class="stat-value">{{ clientsCount() }}</span>
-          <span class="stat-label">Clients enregistres</span>
+          <span class="stat-label">Fournisseurs enregistres</span>
         </div>
         <div class="stat-card">
           <span class="stat-value">{{ ventesCeMois() }}</span>
-          <span class="stat-label">Ventes ce mois</span>
+          <span class="stat-label">Achats ce mois</span>
         </div>
       </div>
 
       <div class="card card-pad">
-        <h3 class="mt-0">Locations en cours</h3>
+        <h3 class="mt-0">Locations fournisseurs en cours</h3>
         @if (locationsEnCoursListe().length === 0) {
-          <p class="text-muted">Aucune location en cours.</p>
+          <p class="text-muted">Aucune location fournisseur en cours.</p>
         } @else {
           <table>
             <thead>
-              <tr><th>Client</th><th>Machine</th><th>Debut</th><th>Fin prevue</th><th>Statut</th></tr>
+              <tr><th>Fournisseur</th><th>Materiel informatique</th><th>Debut</th><th>Fin prevue</th><th>Statut</th></tr>
             </thead>
             <tbody>
               @for (loc of locationsEnCoursListe(); track loc.id) {

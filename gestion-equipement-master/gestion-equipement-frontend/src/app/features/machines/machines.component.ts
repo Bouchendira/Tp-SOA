@@ -42,10 +42,10 @@ const EMPTY_FORM: MachineForm = {
     <header class="page-header">
       <div>
         <span class="eyebrow">Inventaire</span>
-        <h1>Machines</h1>
+        <h1>Materiel informatique</h1>
       </div>
       @if (canManage()) {
-        <button class="btn btn-primary" (click)="openCreate()">+ Nouvelle machine</button>
+        <button class="btn btn-primary" (click)="openCreate()">+ Nouvel equipement</button>
       }
     </header>
 
@@ -66,19 +66,19 @@ const EMPTY_FORM: MachineForm = {
 
     <div class="table-wrap">
       @if (loading()) {
-        <p class="text-muted" style="padding:20px">Chargement des machines...</p>
+        <p class="text-muted" style="padding:20px">Chargement du materiel informatique...</p>
       } @else if (pageError()) {
         <p class="hint" role="alert" style="padding:20px">{{ pageError() }}</p>
       } @else if (filtered().length === 0) {
         <div class="empty-state">
-          <h3>Aucune machine</h3>
+          <h3>Aucun equipement informatique</h3>
           <p>Essayez un autre terme de recherche ou ajoutez-en une nouvelle.</p>
         </div>
       } @else {
         <table>
           <thead>
             <tr>
-              <th>Nom</th><th>Categorie</th><th>N/S</th>
+              <th>Equipement</th><th>Categorie</th><th>N/S</th>
               <th>Prix location/j</th><th>Etat</th><th>Disponibilite</th><th></th>
             </tr>
           </thead>
@@ -130,7 +130,7 @@ const EMPTY_FORM: MachineForm = {
       <div class="modal-backdrop" (click)="closeModal()">
         <div class="modal" (click)="$event.stopPropagation()" style="max-width:640px">
           <div class="modal-header">
-            <h3 class="mt-0">{{ editing() ? 'Modifier la machine' : 'Nouvelle machine' }}</h3>
+            <h3 class="mt-0">{{ editing() ? "Modifier l'equipement informatique" : 'Nouvel equipement informatique' }}</h3>
             <button class="modal-close" (click)="closeModal()">&times;</button>
           </div>
           <div class="modal-body">
